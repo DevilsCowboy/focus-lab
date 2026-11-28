@@ -1,0 +1,31 @@
+{
+  "name": "Focus Lab",
+  "short_name": "Focus Lab",
+  "description": "Offline check: will the dressage horse and rider both be in focus?",
+  "start_url": "/focus-lab/",
+  "scope": "/focus-lab/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12170f",
+  "theme_color": "#12170f",
+  "icons": [
+    {
+      "src": "/focus-lab/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/focus-lab/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/focus-lab/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

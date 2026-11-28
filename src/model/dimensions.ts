@@ -1,0 +1,130 @@
+/**
+ * Dressage-size warmblood and an average adult rider.
+ *
+ * Positions are horizontal meters from the muzzle toward the tail. That is the
+ * axis a camera walks around. They are a straight photographic model, not a
+ * tracing of the spine.
+ *
+ * Horse
+ * - Withers 1.65 m is about 16.1 hands (1 hand = 4 in = 0.1016 m), inside the
+ *   16–17 hh range this tool is built for.
+ * - Muzzle to point of buttock is 2.45 m, inside the 2.4–2.5 m nose-to-tail
+ *   length. Conformation texts take point-of-shoulder to point-of-buttock as
+ *   about equal to withers height; the extra length here is the head and the
+ *   neck's forward reach.
+ * - Head length 0.64 m is a bit under two-fifths of withers height, the usual
+ *   proportion quoted for a riding horse.
+ * - The eye sits 0.38 m behind the muzzle, in the rear half of that long face.
+ * - Withers are placed 1.10 m back from the muzzle on this horizontal axis.
+ *
+ * Rider
+ * - The eye/torso reference is 0.20 m behind the withers, in the saddle rather
+ *   than over the withers (dressage seat: ear, shoulder, hip, and heel aligned).
+ * - Seated eye height for an average adult is modeled as 0.75 m above the
+ *   withers. Sitting eye height above a seat is on the order of 0.74–0.80 m
+ *   (Pheasant & Haslegrave, Bodyspace); the saddle and the dip of the back
+ *   roughly cancel, so withers + 0.75 m stands in for the mounted eye.
+ *
+ * Vertical gaps change straight-line distance by about a centimeter or two at
+ * show distances. The in-focus check uses distance along the camera axis.
+ * Heights stay in the model so that slant range can be checked, and so a later
+ * side view has something to draw.
+ */
+
+export const HORSE = {
+  withersHeightM: 1.65,
+  noseToHindquartersM: 2.45,
+  headLengthM: 0.64,
+  eyeFromNoseM: 0.38,
+  withersFromNoseM: 1.1,
+  noseHeightM: 1.45,
+  eyeHeightM: 1.7,
+  hindquartersHeightM: 1.5,
+} as const
+
+export const RIDER = {
+  /** Meters behind the withers, toward the tail. */
+  setbackFromWithersM: 0.2,
+  /** Eye height above the withers. */
+  eyeAboveWithersM: 0.75,
+} as const
+
+/** Top-down silhouette, meters. Drawing only. */
+export const SILHOUETTE = {
+  bodyCenterFromNoseM: 1.55,
+  bodyHalfLengthM: 0.78,
+  bodyHalfWidthM: 0.28,
+  headCenterFromNoseM: 0.32,
+  headHalfLengthM: 0.3,
+  headHalfWidthM: 0.11,
+  riderRadiusM: 0.16,
+} as const
+
+export type LandmarkId = 'nose' | 'horseEye' | 'rider' | 'hindquarters'
+
+export interface Landmark {
+  id: LandmarkId
+  label: string
+  /** Lower-case noun phrase for sentences: "the rider". */
+  sentence: string
+  alongM: number
+  heightM: number
+}
+
+export const LANDMARKS: readonly Landmark[] = [
+  {
+    id: 'nose',
+    label: 'Nose',
+    sentence: 'the nose',
+    alongM: 0,
+    heightM: HORSE.noseHeightM,
+  },
+  {
+    id: 'horseEye',
+    label: "Horse's eye",
+    sentence: "the horse's eye",
+    alongM: HORSE.eyeFromNoseM,
+    heightM: HORSE.eyeHeightM,
+  },
+  {
+    id: 'rider',
+    label: 'Rider',
+    sentence: 'the rider',
+    alongM: HORSE.withersFromNoseM + RIDER.setbackFromWithersM,
+    heightM: HORSE.withersHeightM + RIDER.eyeAboveWithersM,
+  },
+  {
+    id: 'hindquarters',
+    label: 'Hindquarters',
+    sentence: 'the hindquarters',
+    alongM: HORSE.noseToHindquartersM,
+    heightM: HORSE.hindquartersHeightM,
+  },
+]
+
+export function landmark(id: LandmarkId): Landmark {
+  const found = LANDMARKS.find((item) => item.id === id)
+  if (!found) throw new Error(`Unknown landmark ${id}`)
+  return found
+}
+
+/** Height of a point on the body axis, interpolated between landmarks. */
+export function heightAtAlongM(alongM: number): number {
+  const points = LANDMARKS
+  const first = points[0]
+  const last = points[points.length - 1]
+  if (!first || !last) return HORSE.withersHeightM
+  if (alongM <= first.alongM) return first.heightM
+  if (alongM >= last.alongM) return last.heightM
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i]
+    const b = points[i + 1]
+    if (!a || !b) continue
+    if (alongM >= a.alongM && alongM <= b.alongM) {
+      const span = b.alongM - a.alongM
+      const t = span === 0 ? 0 : (alongM - a.alongM) / span
+      return a.heightM + t * (b.heightM - a.heightM)
+    }
+  }
+  return first.heightM
+}

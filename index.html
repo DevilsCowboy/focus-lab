@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#12170f" />
+    <meta name="description" content="Offline check for a dressage photographer: will the horse and rider both be in focus?" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Focus Lab" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Focus Lab</title>
+  </head>
+  <body>
+    <div class="app" id="app">
+      <header class="mast">
+        <div>
+          <p class="eyebrow">Dressage focus check</p>
+          <h1>Focus Lab</h1>
+        </div>
+        <p class="pill">On this phone</p>
+      </header>
+
+      <section class="card verdict" id="verdict" aria-live="polite">
+        <p class="scene" id="scene-line"></p>
+        <h2 id="verdict-title">Checking the shot</h2>
+        <p class="detail" id="verdict-detail"></p>
+        <ul class="points" id="points"></ul>
+        <p class="dof" id="dof-line"></p>
+        <p class="hyper" id="hyper-line"></p>
+      </section>
+
+      <section class="card angle-card">
+        <div class="card-head">
+          <h2>Angle</h2>
+          <p id="angle-readout"></p>
+        </div>
+        <div id="diagram"></div>
+        <p class="caption" id="angle-caption"></p>
+        <div class="segment" role="group" aria-label="Common angles">
+          <button type="button" data-angle="0" id="angle-0">Head-on</button>
+          <button type="button" data-angle="45" id="angle-45">45°</button>
+          <button type="button" data-angle="90" id="angle-90">90°</button>
+        </div>
+        <label class="slider-label" for="angle">Any angle, 0° to 180°</label>
+        <input id="angle" type="range" min="0" max="180" step="1" value="0" />
+      </section>
+
+      <section class="card" id="suggest-card">
+        <h2>What would get all four sharp</h2>
+        <div id="suggestions"></div>
+      </section>
+
+      <section class="card">
+        <h2>Where you stand</h2>
+        <label for="distance">Distance to the focus point</label>
+        <div class="distance-row">
+          <input id="distance" type="number" inputmode="decimal" min="0" step="0.1" value="15" />
+          <div class="segment unit" role="group" aria-label="Distance unit">
+            <button type="button" id="unit-m" aria-pressed="true">m</button>
+            <button type="button" id="unit-ft" aria-pressed="false">ft</button>
+          </div>
+        </div>
+        <fieldset class="focus-set">
+          <legend>Focus on</legend>
+          <label class="choice"><input type="radio" name="focus" value="horseEye" checked /> Horse's eye</label>
+          <label class="choice"><input type="radio" name="focus" value="rider" /> Rider's eye</label>
+          <label class="choice"><input type="radio" name="focus" value="custom" /> Custom offset</label>
+        </fieldset>
+        <div id="custom-focus" hidden>
+          <label class="slider-label" for="offset">Offset from the horse's eye</label>
+          <input id="offset" type="range" min="-0.4" max="2.1" step="0.01" value="0.5" />
+          <p class="caption" id="offset-label"></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Camera and lens</h2>
+        <label for="camera">Body</label>
+        <select id="camera"></select>
+        <p class="fact" id="sensor-fact"></p>
+        <p class="fact" id="coc-fact"></p>
+        <div id="custom-camera" class="stack" hidden>
+          <div class="pair">
+            <label>Sensor width, mm <input id="sensor-width" type="number" inputmode="decimal" min="1" step="0.1" /></label>
+            <label>Sensor height, mm <input id="sensor-height" type="number" inputmode="decimal" min="1" step="0.1" /></label>
+          </div>
+          <label>Circle of confusion, mm <input id="coc" type="number" inputmode="decimal" min="0.001" step="0.0001" /></label>
+          <button type="button" class="text-button" id="coc-reset">Use diagonal ÷ 1500</button>
+        </div>
+
+        <label for="lens">Lens</label>
+        <select id="lens"></select>
+        <div id="custom-lens" class="stack" hidden>
+          <div class="pair">
+            <label>Shortest, mm <input id="lens-min" type="number" inputmode="decimal" min="1" step="1" /></label>
+            <label>Longest, mm <input id="lens-max" type="number" inputmode="decimal" min="1" step="1" /></label>
+          </div>
+          <label>Widest aperture, f-number <input id="lens-aperture" type="number" inputmode="decimal" min="0.95" step="0.1" /></label>
+        </div>
+
+        <div class="readout-row">
+          <span>Focal length</span>
+          <strong id="focal-readout">200 mm</strong>
+        </div>
+        <input id="focal" type="range" min="70" max="200" step="1" value="200" />
+        <div class="ends"><span id="focal-min">70</span><span id="focal-max">200</span></div>
+
+        <div class="readout-row">
+          <span>Aperture</span>
+          <strong id="aperture-readout">f/2.8</strong>
+        </div>
+        <input id="aperture" type="range" min="0" step="1" value="0" />
+        <div class="ends"><span id="aperture-wide">f/2.8</span><span id="aperture-narrow">f/32</span></div>
+        <p class="caption">Full stops and 1/3 stops. The lens will not open wider than its maximum aperture.</p>
+
+        <div class="pair">
+          <label>Shutter <select id="shutter"></select></label>
+          <label>ISO <select id="iso"></select></label>
+        </div>
+        <p class="caption">Shutter and ISO are saved on this phone for a later motion check. They do not change the focus result.</p>
+      </section>
+
+      <footer>
+        <p>Circle of confusion is the sensor diagonal divided by 1,500. Full frame lands near 0.029 mm; the D500 lands near 0.019 mm.</p>
+        <p>Nothing you enter leaves this phone.</p>
+        <button type="button" class="text-button" id="reset">Reset this shot</button>
+      </footer>
+    </div>
+    <noscript>
+      <p>Focus Lab needs JavaScript for the depth-of-field math. Nothing is sent to a server.</p>
+    </noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
