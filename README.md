@@ -105,6 +105,10 @@ Sensor sizes and lens formulas live in `src/model/catalog.ts`. They follow the m
 - Wikipedia, [Depth of field](https://en.wikipedia.org/wiki/Depth_of_field). Near and far limits from the hyperfocal distance.
 - DOFMaster's common full-frame circle of confusion is 0.030 mm. One row in the verification table uses that value so it can be typed into a DOFMaster-style calculator. Rows for a real camera use diagonal / 1500 instead, so they will not match a calculator that is still set to 0.030 mm.
 
+## Credits
+
+The side-view horse and rider is the path from [Horse Riding - The Noun Project.svg](https://commons.wikimedia.org/wiki/File:Horse_Riding_-_The_Noun_Project.svg) on Wikimedia Commons (Noun Project icon 12532, “Road Signs”), dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). It is flipped so the head points left, and the focus dots are placed on that drawing. The top-down plan is original to this project.
+
 ## Not in this version
 
 Milestone 2 is a draggable top-down view: drag the camera around the horse, and drag the focus point along the body, using the geometry module already here. Also still open: editing the horse and rider dimensions, and using the stored shutter speed and ISO for a motion-blur note.
