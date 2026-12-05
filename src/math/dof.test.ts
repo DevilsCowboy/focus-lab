@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAMERAS } from '../model/cameras.ts'
+import { cameraById } from '../model/cameras.ts'
 import { circleOfConfusionMm, depthOfField } from './dof.ts'
 
 /**
@@ -130,18 +130,16 @@ describe('circle of confusion', () => {
     expect(circleOfConfusionMm(36, 24)).toBeCloseTo(0.02884441, 6)
   })
 
-  it('lands near 0.029 mm on FX and near 0.019 mm on the D500', () => {
-    for (const camera of CAMERAS) {
-      if (camera.id === 'custom') continue
-      const coc = circleOfConfusionMm(camera.sensorWidthMm, camera.sensorHeightMm)
-      if (camera.id === 'd500') {
-        expect(coc).toBeGreaterThan(0.018)
-        expect(coc).toBeLessThan(0.02)
-      } else {
-        expect(coc).toBeGreaterThan(0.028)
-        expect(coc).toBeLessThan(0.03)
-      }
-    }
+  it('lands near 0.029 mm on the D850 and near 0.019 mm on the D500', () => {
+    const d850 = cameraById('d850')
+    const d500 = cameraById('d500')
+    expect(d850 && d500).toBeTruthy()
+    const fx = circleOfConfusionMm(d850!.sensorWidthMm, d850!.sensorHeightMm)
+    const dx = circleOfConfusionMm(d500!.sensorWidthMm, d500!.sensorHeightMm)
+    expect(fx).toBeGreaterThan(0.028)
+    expect(fx).toBeLessThan(0.03)
+    expect(dx).toBeGreaterThan(0.018)
+    expect(dx).toBeLessThan(0.02)
   })
 })
 

@@ -1,5 +1,6 @@
-import { CAMERAS, cameraById } from '../model/cameras.ts'
-import { LENSES, lensById } from '../model/lenses.ts'
+import { cameraById } from '../model/cameras.ts'
+import { lensById } from '../model/lenses.ts'
+import { bodiesFor, lensesFor, lensMakers, lensMounts, makersFor, type BodyKind } from '../model/catalog.ts'
 import { landmark } from '../model/dimensions.ts'
 import {
   DEFAULT_STATE,
@@ -41,14 +42,22 @@ export function mount(): void {
   const customFocus = must<HTMLElement>('#custom-focus')
   const offset = must<HTMLInputElement>('#offset')
   const offsetLabel = must<HTMLElement>('#offset-label')
-  const camera = must<HTMLSelectElement>('#camera')
+  const cameraButton = must<HTMLButtonElement>('#camera-button')
+  const cameraPanel = must<HTMLElement>('#camera-panel')
+  const cameraKindRow = must<HTMLElement>('#camera-kind')
+  const cameraMakers = must<HTMLElement>('#camera-makers')
+  const cameraModels = must<HTMLElement>('#camera-models')
   const sensorFact = must<HTMLElement>('#sensor-fact')
   const cocFact = must<HTMLElement>('#coc-fact')
   const customCamera = must<HTMLElement>('#custom-camera')
   const sensorWidth = must<HTMLInputElement>('#sensor-width')
   const sensorHeight = must<HTMLInputElement>('#sensor-height')
   const coc = must<HTMLInputElement>('#coc')
-  const lens = must<HTMLSelectElement>('#lens')
+  const lensButton = must<HTMLButtonElement>('#lens-button')
+  const lensPanel = must<HTMLElement>('#lens-panel')
+  const lensMountRow = must<HTMLElement>('#lens-mounts')
+  const lensMakerRow = must<HTMLElement>('#lens-makers')
+  const lensModels = must<HTMLElement>('#lens-models')
   const customLens = must<HTMLElement>('#custom-lens')
   const lensMin = must<HTMLInputElement>('#lens-min')
   const lensMax = must<HTMLInputElement>('#lens-max')
@@ -64,8 +73,6 @@ export function mount(): void {
   const shutter = must<HTMLSelectElement>('#shutter')
   const iso = must<HTMLSelectElement>('#iso')
 
-  fillSelect(camera, CAMERAS.map((item) => ({ value: item.id, label: item.label })))
-  fillSelect(lens, LENSES.map((item) => ({ value: item.id, label: item.label })))
   fillSelect(shutter, SHUTTER_SPEEDS.map((item) => ({ value: item.label, label: item.label })))
   fillSelect(iso, ISO_VALUES.map((item) => ({ value: String(item), label: String(item) })))
 
@@ -76,6 +83,66 @@ export function mount(): void {
 
   let state = loadState()
   let latestSuggestions: Suggestion[] = []
+  let cameraOpen = false
+  let lensOpen = false
+  let cameraKind: BodyKind = 'dslr'
+  let cameraMaker = 'Nikon'
+  let lensMount = 'Nikon F'
+  let lensMaker = 'Nikon'
+
+  const renderPickers = () => {
+    const currentBody = cameraById(state.cameraId)
+    const currentLens = lensById(state.lensId)
+    cameraButton.textContent = currentBody?.label ?? 'Custom'
+    lensButton.textContent = currentLens?.label ?? 'Custom lens'
+    cameraButton.setAttribute('aria-expanded', cameraOpen ? 'true' : 'false')
+    lensButton.setAttribute('aria-expanded', lensOpen ? 'true' : 'false')
+    cameraPanel.hidden = !cameraOpen
+    lensPanel.hidden = !lensOpen
+
+    for (const button of cameraKindRow.querySelectorAll<HTMLButtonElement>('[data-kind]')) {
+      const on = button.dataset.kind === cameraKind
+      button.classList.toggle('is-on', on)
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+    }
+    const makers = makersFor(cameraKind)
+    if (!makers.includes(cameraMaker)) cameraMaker = makers[0] ?? 'Nikon'
+    cameraMakers.replaceChildren(
+      ...makers.map((maker) => chip(maker, maker === cameraMaker, () => {
+        cameraMaker = maker
+        renderPickers()
+      })),
+    )
+    cameraModels.replaceChildren(
+      ...bodiesFor(cameraKind, cameraMaker).map((item) =>
+        chip(item.model, item.id === state.cameraId, () => chooseCamera(item.id)),
+      ),
+    )
+
+    const mounts = lensMounts()
+    if (!mounts.includes(lensMount)) lensMount = mounts[0] ?? 'Nikon F'
+    lensMountRow.replaceChildren(
+      ...mounts.map((mount) => chip(mount, mount === lensMount, () => {
+        lensMount = mount
+        const nextMakers = lensMakers(lensMount)
+        lensMaker = nextMakers[0] ?? lensMaker
+        renderPickers()
+      })),
+    )
+    const makersForMount = lensMakers(lensMount)
+    if (!makersForMount.includes(lensMaker)) lensMaker = makersForMount[0] ?? lensMaker
+    lensMakerRow.replaceChildren(
+      ...makersForMount.map((maker) => chip(maker, maker === lensMaker, () => {
+        lensMaker = maker
+        renderPickers()
+      })),
+    )
+    lensModels.replaceChildren(
+      ...lensesFor(lensMount, lensMaker).map((item) =>
+        chip(item.label, item.id === state.lensId, () => chooseLens(item.id)),
+      ),
+    )
+  }
 
   const publish = (options?: { writeDistance?: boolean }) => {
     const setup = resolveSetup(state)
@@ -183,7 +250,7 @@ export function mount(): void {
     setValue(offset, String(setup.offsetFromEyeM))
     offsetLabel.textContent = formatOffsetFromEye(setup.offsetFromEyeM, unit)
 
-    setValue(camera, state.cameraId)
+    renderPickers()
     sensorFact.hidden = setup.isCustomCamera
     cocFact.hidden = setup.isCustomCamera
     customCamera.hidden = !setup.isCustomCamera
@@ -193,7 +260,6 @@ export function mount(): void {
     setValue(sensorHeight, trimNumber(state.customHeightMm))
     setValue(coc, setup.cocMm.toFixed(4))
 
-    setValue(lens, state.lensId)
     customLens.hidden = !setup.isCustomLens
     setValue(lensMin, trimNumber(state.customMinFocalMm))
     setValue(lensMax, trimNumber(state.customMaxFocalMm))
@@ -271,17 +337,79 @@ export function mount(): void {
     publish()
   })
 
-  camera.addEventListener('change', () => {
-    if (camera.value === 'custom' && state.cameraId !== 'custom') {
+  const chooseCamera = (id: string) => {
+    if (id === 'custom' && state.cameraId !== 'custom') {
       const previous = cameraById(state.cameraId)
-      if (previous) {
+      if (previous && previous.kind !== 'custom') {
         state.customWidthMm = previous.sensorWidthMm
         state.customHeightMm = previous.sensorHeightMm
         state.cocOverridden = false
       }
     }
-    state.cameraId = camera.value
+    state.cameraId = id
+    const chosen = cameraById(id)
+    if (chosen && chosen.kind !== 'custom') {
+      cameraKind = chosen.kind
+      cameraMaker = chosen.maker
+      const matched = lensById(state.lensId)
+      if (chosen.mount !== 'Fixed lens' && matched && matched.mount !== chosen.mount && matched.id !== 'custom') {
+        lensMount = chosen.mount
+        const makers = lensMakers(chosen.mount)
+        lensMaker = makers[0] ?? lensMaker
+      }
+    }
+    cameraOpen = id !== 'custom' ? cameraOpen : false
     publish()
+  }
+
+  const chooseLens = (id: string) => {
+    if (id === 'custom' && state.lensId !== 'custom') {
+      const previous = lensById(state.lensId)
+      if (previous && previous.id !== 'custom') {
+        state.customMinFocalMm = previous.minFocalMm
+        state.customMaxFocalMm = previous.maxFocalMm
+        state.customMaxAperture = previous.maxAperture
+      }
+    }
+    state.lensId = id
+    const chosen = lensById(id)
+    if (chosen && chosen.id !== 'custom') {
+      lensMount = chosen.mount
+      lensMaker = chosen.maker
+    }
+    if (id === 'custom') lensOpen = false
+    publish()
+  }
+
+  cameraButton.addEventListener('click', () => {
+    cameraOpen = !cameraOpen
+    if (cameraOpen) {
+      const current = cameraById(state.cameraId)
+      if (current && current.kind !== 'custom') {
+        cameraKind = current.kind
+        cameraMaker = current.maker
+      }
+    }
+    renderPickers()
+  })
+  cameraKindRow.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-kind]')
+    if (!button?.dataset.kind) return
+    cameraKind = button.dataset.kind === 'mirrorless' ? 'mirrorless' : 'dslr'
+    renderPickers()
+  })
+  must<HTMLButtonElement>('#camera-custom').addEventListener('click', () => chooseCamera('custom'))
+  must<HTMLButtonElement>('#lens-custom').addEventListener('click', () => chooseLens('custom'))
+  lensButton.addEventListener('click', () => {
+    lensOpen = !lensOpen
+    if (lensOpen) {
+      const current = lensById(state.lensId)
+      if (current && current.id !== 'custom') {
+        lensMount = current.mount
+        lensMaker = current.maker
+      }
+    }
+    renderPickers()
   })
   sensorWidth.addEventListener('input', () => {
     const value = readNumber(sensorWidth.value)
@@ -309,18 +437,6 @@ export function mount(): void {
     publish()
   })
 
-  lens.addEventListener('change', () => {
-    if (lens.value === 'custom' && state.lensId !== 'custom') {
-      const previous = lensById(state.lensId)
-      if (previous) {
-        state.customMinFocalMm = previous.minFocalMm
-        state.customMaxFocalMm = previous.maxFocalMm
-        state.customMaxAperture = previous.maxAperture
-      }
-    }
-    state.lensId = lens.value
-    publish()
-  })
   lensMin.addEventListener('input', () => {
     const value = readNumber(lensMin.value)
     if (value === null) return
@@ -414,6 +530,16 @@ function paragraph(text: string): HTMLParagraphElement {
   element.className = 'quiet'
   element.textContent = text
   return element
+}
+
+function chip(label: string, on: boolean, onClick: () => void): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.textContent = label
+  button.classList.toggle('is-on', on)
+  button.setAttribute('aria-pressed', on ? 'true' : 'false')
+  button.addEventListener('click', onClick)
+  return button
 }
 
 function fillSelect(select: HTMLSelectElement, options: readonly { value: string; label: string }[]): void {

@@ -16,6 +16,8 @@ describe('setup', () => {
     expect(setup.shutter).toBe('1/1000')
     expect(setup.iso).toBe(400)
     expect(setup.allowedFNumbers[0]).toBe(2.8)
+    expect(setup.distanceUnit).toBe('ft')
+    expect(setup.lensLabel).toContain('70–200')
   })
 
   it('clamps focal length and aperture to the lens', () => {
@@ -66,5 +68,6 @@ describe('setup', () => {
     expect(state.focalLengthMm).toBe(135)
     expect(state.angleDeg).toBe(45)
     expect(state.subjectDistanceM).toBe(DEFAULT_STATE.subjectDistanceM)
+    expect(state.distanceUnit).toBe('ft')
   })
 })

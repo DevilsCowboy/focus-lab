@@ -1,5 +1,5 @@
 import { CAMERAS, cameraById } from './cameras.ts'
-import { LENSES, lensById } from './lenses.ts'
+import { LENSES, lensById, widestAperture } from './lenses.ts'
 import { LANDMARKS, heightAtAlongM, landmark } from './dimensions.ts'
 import { circleOfConfusionMm } from '../math/dof.ts'
 import type { DistanceUnit } from '../math/format.ts'
@@ -36,7 +36,7 @@ export const DEFAULT_STATE: AppState = {
   customHeightMm: 24,
   customCocMm: circleOfConfusionMm(36, 24),
   cocOverridden: false,
-  lensId: '70-200-2.8',
+  lensId: 'nikkor-afs-70-200-28e',
   customMinFocalMm: 70,
   customMaxFocalMm: 200,
   customMaxAperture: 2.8,
@@ -45,13 +45,13 @@ export const DEFAULT_STATE: AppState = {
   shutter: '1/1000',
   iso: 400,
   subjectDistanceM: 15,
-  distanceUnit: 'm',
+  distanceUnit: 'ft',
   focusTarget: 'horseEye',
   offsetFromEyeM: 0.5,
   angleDeg: 0,
 }
 
-const STORAGE_KEY = 'focus-lab.v1'
+const STORAGE_KEY = 'focus-lab.v2'
 
 export interface ResolvedSetup {
   cameraLabel: string
@@ -106,9 +106,13 @@ export function resolveSetup(state: AppState): ResolvedSetup {
     minFocalMm = maxFocalMm
     maxFocalMm = swap
   }
-  const maxAperture = clamp(isCustomLens ? state.customMaxAperture : lens.maxAperture, 0.95, 32)
-  const allowedFNumbers = stopsAtLeast(maxAperture)
   const focalLengthMm = clamp(state.focalLengthMm, minFocalMm, maxFocalMm)
+  const maxAperture = clamp(
+    isCustomLens ? state.customMaxAperture : widestAperture(lens, focalLengthMm),
+    0.95,
+    32,
+  )
+  const allowedFNumbers = stopsAtLeast(maxAperture)
   const fNumber = nearestStop(state.fNumber, allowedFNumbers)
   const subjectDistanceM = clamp(state.subjectDistanceM, 1, 300)
   const angleDeg = clamp(state.angleDeg, 0, 180)
@@ -209,7 +213,7 @@ export function sanitizeState(value: unknown): AppState {
     shutter: typeof raw.shutter === 'string' ? raw.shutter : DEFAULT_STATE.shutter,
     iso: num(raw.iso, DEFAULT_STATE.iso),
     subjectDistanceM: num(raw.subjectDistanceM, DEFAULT_STATE.subjectDistanceM),
-    distanceUnit: raw.distanceUnit === 'ft' ? 'ft' : 'm',
+    distanceUnit: raw.distanceUnit === 'm' ? 'm' : 'ft',
     focusTarget,
     offsetFromEyeM: num(raw.offsetFromEyeM, DEFAULT_STATE.offsetFromEyeM),
     angleDeg: num(raw.angleDeg, DEFAULT_STATE.angleDeg),

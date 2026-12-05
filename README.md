@@ -21,14 +21,16 @@ npm run build
 npm run preview
 ```
 
-The preview server uses port 4189, still under `/focus-lab/`. The production build precaches its files in a service worker, so a home-screen install opens with no connection. Add it from the browser's install / Add to Home Screen action. `vite.config.ts` sets `base` to `/focus-lab/` for a later subpath host such as GitHub Pages. The manifest `start_url`, `scope`, and icon paths use that same prefix; change them together if the subpath changes.
+The preview server uses port 4189, still under `/focus-lab/`. The production build precaches its files in a service worker, so a home-screen install opens with no connection. Add it from the browser's install / Add to Home Screen action. `vite.config.ts` sets `base` to `/focus-lab/`. The manifest `start_url`, `scope`, and icon paths, and the service worker scope, use that same prefix, so a home-screen install of the GitHub Pages site stays inside `https://devilscowboy.github.io/focus-lab/` and still opens offline.
+
+GitHub Pages is built by `.github/workflows/pages.yml` (test, Vite build, `actions/upload-pages-artifact`, `actions/deploy-pages`). In the repo settings, set Pages to deploy from GitHub Actions. The site is [https://devilscowboy.github.io/focus-lab/](https://devilscowboy.github.io/focus-lab/).
 
 ## What you can set
 
-- **Body.** Nikon D850 (default), Z9, Z8, Z6 III, D780, D500 (DX, 1.5×), Canon R5, Sony A7 IV, or a custom sensor. Circle of confusion is the sensor diagonal divided by 1,500. A 35.9 × 23.9 mm full-frame sensor is about 0.029 mm. The D500's 23.5 × 15.7 mm sensor is about 0.019 mm. Printed charts often round those to 0.030 mm and 0.020 mm. Custom bodies can edit the width, height, and circle of confusion.
-- **Lens.** 70–200 mm f/2.8, or a custom focal-length range and maximum aperture. Focal length stays inside that range. Aperture is full stops and 1/3 stops, and it will not open wider than the lens allows.
+- **Body.** DSLR or mirrorless, then manufacturer, then model. The default is the Nikon D850. The list covers current and popular bodies from Canon, Nikon, Sony, Fujifilm, Panasonic, OM System, Pentax, Leica, Hasselblad, and Sigma, plus a custom sensor. Circle of confusion is the sensor diagonal divided by 1,500. A 35.9 × 23.9 mm full-frame sensor is about 0.029 mm. The D500's 23.5 × 15.7 mm sensor is about 0.019 mm. Printed charts often round those to 0.030 mm and 0.020 mm.
+- **Lens.** Mount, then manufacturer, then lens. The default is the Nikon AF-S 70–200mm f/2.8E FL ED VR. Focal length stays inside the lens range. Aperture is full stops and 1/3 stops, and it will not open wider than the lens allows at that focal length (variable zooms tighten toward the long end). A custom lens is still there.
 - **Shutter and ISO.** Saved for a later milestone.
-- **Distance.** Meters, with a feet toggle. This is the distance from the camera to the point you focus on.
+- **Distance.** Feet by default, with a meters toggle. The math stays in meters. This is the distance from the camera to the point you focus on.
 - **Focus.** Horse's eye, rider's eye, or an offset along the body from the horse's eye.
 - **Angle.** Head-on (0°), off-center (45°), perpendicular (90°), or any angle from 0° to 180°. The horse pivots around the focus point. 180° is from behind.
 
@@ -93,7 +95,7 @@ All of the lengths live in `src/model/dimensions.ts`.
 - **Head length 0.64 m** is a bit under two-fifths of withers height, the proportion usually quoted for a riding horse. The eye is placed 0.38 m back from the muzzle, in the rear half of that face (Peter Goody, *Horse Anatomy*, Dover, for the orbit sitting well behind a long muzzle).
 - **Rider.** The eye/torso mark is 0.20 m behind the withers, in the saddle rather than over the withers. The aligned ear–shoulder–hip–heel seat is the one described in the German National Equestrian Federation's *The Principles of Riding*. Seated eye height above a seat for an average adult is on the order of 0.74–0.80 m (Stephen Pheasant and Christine Haslegrave, *Bodyspace*). The model uses 0.75 m above the withers, treating saddle thickness and the dip of the back as a wash. The 0.20 m setback is a model distance, not a published mean.
 
-Sensor sizes follow the manufacturer figures reported for each body: Nikon D850, Z9, Z8, Z6 III, and D780 are 35.9 × 23.9 mm; the D500 is 23.5 × 15.7 mm DX; the Canon R5 is 36 × 24 mm; the Sony A7 IV is 35.9 × 23.9 mm.
+Sensor sizes and lens formulas live in `src/model/catalog.ts`. They follow the maker spec sheets: Nikon Imaging (FX 35.9 × 23.9 mm, DX 23.5 × 15.7 mm, and the D750's 35.9 × 24.0 mm), Canon (full-frame 36 × 24 mm, with the 6D Mark II, R6 Mark II, and R8 at 35.9 × 23.9 or 35.9 × 24.0 mm, and APS-C at 22.3 × 14.8 or 22.3 × 14.9 mm), Sony (α7 IV and α7C II 35.9 × 23.9 mm, α7R V 35.7 × 23.8 mm, α1 35.9 × 24.0 mm, α9 III 35.6 × 23.8 mm, α6700 23.3 × 15.5 mm), Fujifilm (X-series 23.5 × 15.6 mm, GFX 43.8 × 32.9 mm), Panasonic (S-series 35.6 × 23.8 mm, Micro Four Thirds 17.3 × 13.0 mm), OM System (17.4 × 13.0 mm), Ricoh Imaging Pentax (K-1 Mark II 35.9 × 24.0 mm, K-3 Mark III 23.5 × 15.6 mm), Leica (M11, SL3, and Q3 at 36 × 24 mm), and Hasselblad (X2D 100C 43.8 × 32.9 mm). The same pages list the focal ranges and maximum apertures used for each lens. Wikipedia's camera and lens specification tables match these figures.
 
 ## Sources for the optics
 

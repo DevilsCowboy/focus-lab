@@ -54,14 +54,14 @@
         <div id="suggestions"></div>
       </section>
 
-      <section class="card">
+      <section class="card" id="stand">
         <h2>Where you stand</h2>
         <label for="distance">Distance to the focus point</label>
         <div class="distance-row">
-          <input id="distance" type="number" inputmode="decimal" min="0" step="0.1" value="15" />
+          <input id="distance" type="number" inputmode="decimal" min="0" step="0.1" value="49.2" />
           <div class="segment unit" role="group" aria-label="Distance unit">
-            <button type="button" id="unit-m" aria-pressed="true">m</button>
-            <button type="button" id="unit-ft" aria-pressed="false">ft</button>
+            <button type="button" id="unit-ft" aria-pressed="true">ft</button>
+            <button type="button" id="unit-m" aria-pressed="false">m</button>
           </div>
         </div>
         <fieldset class="focus-set">
@@ -79,8 +79,17 @@
 
       <section class="card">
         <h2>Camera and lens</h2>
-        <label for="camera">Body</label>
-        <select id="camera"></select>
+        <label for="camera-button">Body</label>
+        <button type="button" class="picker-button" id="camera-button" aria-expanded="false" aria-controls="camera-panel">Nikon D850</button>
+        <div id="camera-panel" class="picker" hidden>
+          <div class="segment" id="camera-kind" role="group" aria-label="DSLR or mirrorless">
+            <button type="button" data-kind="dslr">DSLR</button>
+            <button type="button" data-kind="mirrorless">Mirrorless</button>
+          </div>
+          <div id="camera-makers" class="chips"></div>
+          <div id="camera-models" class="model-list"></div>
+          <button type="button" class="text-button" id="camera-custom">Custom sensor</button>
+        </div>
         <p class="fact" id="sensor-fact"></p>
         <p class="fact" id="coc-fact"></p>
         <div id="custom-camera" class="stack" hidden>
@@ -92,8 +101,14 @@
           <button type="button" class="text-button" id="coc-reset">Use diagonal ÷ 1500</button>
         </div>
 
-        <label for="lens">Lens</label>
-        <select id="lens"></select>
+        <label for="lens-button">Lens</label>
+        <button type="button" class="picker-button" id="lens-button" aria-expanded="false" aria-controls="lens-panel">70–200 mm f/2.8</button>
+        <div id="lens-panel" class="picker" hidden>
+          <div id="lens-mounts" class="chips"></div>
+          <div id="lens-makers" class="chips"></div>
+          <div id="lens-models" class="model-list"></div>
+          <button type="button" class="text-button" id="lens-custom">Custom lens</button>
+        </div>
         <div id="custom-lens" class="stack" hidden>
           <div class="pair">
             <label>Shortest, mm <input id="lens-min" type="number" inputmode="decimal" min="1" step="1" /></label>
