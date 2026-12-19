@@ -2,11 +2,19 @@ import { CAMERAS, cameraById } from './cameras.ts'
 import { LENSES, lensById, widestAperture } from './lenses.ts'
 import {
   DEFAULT_FACE_ANGLE_DEG,
+  DEFAULT_HORSE_SIZE,
   heightAtAlongM,
   landmark,
   landmarksForCarriage,
+  type HorseSize,
   type Landmark,
 } from './dimensions.ts'
+import {
+  poseFromShot,
+  poseWithDistance,
+  relativeAngleDeg,
+  subjectDistanceFromPose,
+} from '../math/topdown.ts'
 import { circleOfConfusionMm } from '../math/dof.ts'
 import type { DistanceUnit } from '../math/format.ts'
 import { ISO_VALUES, SHUTTER_SPEEDS, clamp, nearestStop, stopsAtLeast } from '../math/stops.ts'
@@ -36,6 +44,13 @@ export interface AppState {
   angleDeg: number
   /** Degrees from vertical. 10 is on the bit, 55 is a stretched neck. */
   faceAngleFromVerticalDeg: number
+  /** Focus point in the top-down scene. The camera sits at the origin. */
+  focusXM: number
+  focusYM: number
+  /** Body axis, nose toward tail, degrees. 90 points away from the camera at the default stance. */
+  headingDeg: number
+  bodyLengthM: number
+  riderSetbackM: number
 }
 
 export const DEFAULT_STATE: AppState = {
@@ -58,6 +73,11 @@ export const DEFAULT_STATE: AppState = {
   offsetFromEyeM: 0.5,
   angleDeg: 0,
   faceAngleFromVerticalDeg: DEFAULT_FACE_ANGLE_DEG,
+  focusXM: 0,
+  focusYM: 15,
+  headingDeg: 90,
+  bodyLengthM: DEFAULT_HORSE_SIZE.bodyLengthM,
+  riderSetbackM: DEFAULT_HORSE_SIZE.riderSetbackM,
 }
 
 const STORAGE_KEY = 'focus-lab.v2'
@@ -81,6 +101,10 @@ export interface ResolvedSetup {
   distanceUnit: DistanceUnit
   angleDeg: number
   faceAngleFromVerticalDeg: number
+  focusXM: number
+  focusYM: number
+  headingDeg: number
+  horseSize: HorseSize
   points: readonly Landmark[]
   focusTarget: FocusTarget
   focusAlongM: number
@@ -125,10 +149,22 @@ export function resolveSetup(state: AppState): ResolvedSetup {
   )
   const allowedFNumbers = stopsAtLeast(maxAperture)
   const fNumber = nearestStop(state.fNumber, allowedFNumbers)
-  const subjectDistanceM = clamp(state.subjectDistanceM, 1, 300)
-  const angleDeg = clamp(state.angleDeg, 0, 180)
+  const horseSize: HorseSize = {
+    bodyLengthM: clamp(state.bodyLengthM, 1.4, 3.2),
+    riderSetbackM: clamp(state.riderSetbackM, -0.1, 0.8),
+  }
+  let pose = {
+    focusXM: state.focusXM,
+    focusYM: state.focusYM,
+    headingDeg: state.headingDeg,
+  }
+  if (!(subjectDistanceFromPose(pose) > 0.05)) pose = poseFromShot(15, 0)
+  const rawDistance = subjectDistanceFromPose(pose)
+  const subjectDistanceM = clamp(rawDistance, 1, 300)
+  if (Math.abs(subjectDistanceM - rawDistance) > 1e-9) pose = poseWithDistance(pose, subjectDistanceM)
+  const angleDeg = clamp(relativeAngleDeg(pose), 0, 180)
   const faceAngleFromVerticalDeg = clamp(state.faceAngleFromVerticalDeg, 0, 80)
-  const points = landmarksForCarriage(faceAngleFromVerticalDeg)
+  const points = landmarksForCarriage(faceAngleFromVerticalDeg, horseSize)
 
   const eye = landmark('horseEye', points)
   const rider = landmark('rider', points)
@@ -177,6 +213,10 @@ export function resolveSetup(state: AppState): ResolvedSetup {
     distanceUnit,
     angleDeg,
     faceAngleFromVerticalDeg,
+    focusXM: pose.focusXM,
+    focusYM: pose.focusYM,
+    headingDeg: pose.headingDeg,
+    horseSize,
     points,
     focusTarget,
     focusAlongM,
@@ -213,7 +253,7 @@ export function sanitizeState(value: unknown): AppState {
     raw.focusTarget === 'rider' || raw.focusTarget === 'custom' || raw.focusTarget === 'horseEye'
       ? raw.focusTarget
       : DEFAULT_STATE.focusTarget
-  return {
+  const state: AppState = {
     cameraId: typeof raw.cameraId === 'string' ? raw.cameraId : DEFAULT_STATE.cameraId,
     customWidthMm: num(raw.customWidthMm, DEFAULT_STATE.customWidthMm),
     customHeightMm: num(raw.customHeightMm, DEFAULT_STATE.customHeightMm),
@@ -233,7 +273,19 @@ export function sanitizeState(value: unknown): AppState {
     offsetFromEyeM: num(raw.offsetFromEyeM, DEFAULT_STATE.offsetFromEyeM),
     angleDeg: num(raw.angleDeg, DEFAULT_STATE.angleDeg),
     faceAngleFromVerticalDeg: num(raw.faceAngleFromVerticalDeg, DEFAULT_STATE.faceAngleFromVerticalDeg),
+    focusXM: num(raw.focusXM, Number.NaN),
+    focusYM: num(raw.focusYM, Number.NaN),
+    headingDeg: num(raw.headingDeg, Number.NaN),
+    bodyLengthM: num(raw.bodyLengthM, DEFAULT_STATE.bodyLengthM),
+    riderSetbackM: num(raw.riderSetbackM, DEFAULT_STATE.riderSetbackM),
   }
+  if (!Number.isFinite(state.focusXM) || !Number.isFinite(state.focusYM) || !Number.isFinite(state.headingDeg)) {
+    const pose = poseFromShot(state.subjectDistanceM, state.angleDeg)
+    state.focusXM = pose.focusXM
+    state.focusYM = pose.focusYM
+    state.headingDeg = pose.headingDeg
+  }
+  return state
 }
 
 export function loadState(): AppState {

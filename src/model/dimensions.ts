@@ -86,13 +86,37 @@ export const FACE_PRESETS = [
  * A vertical face puts the nose almost under the eye; the gap grows as the
  * face tips toward horizontal: eye-to-muzzle × sin(angle from vertical).
  */
-export function horizontalEyeToNoseM(faceAngleFromVerticalDeg: number): number {
-  const angle = Math.min(80, Math.max(0, faceAngleFromVerticalDeg))
-  return HORSE.eyeFromNoseM * Math.sin((angle * Math.PI) / 180)
+export interface HorseSize {
+  /** Nose to hindquarters, meters. Default is the 2.45 m warmblood. */
+  bodyLengthM: number
+  /** Rider setback behind the withers, meters. */
+  riderSetbackM: number
 }
 
-export function landmarksForCarriage(faceAngleFromVerticalDeg: number): Landmark[] {
-  const noseAlongM = HORSE.eyeFromNoseM - horizontalEyeToNoseM(faceAngleFromVerticalDeg)
+export const DEFAULT_HORSE_SIZE: HorseSize = {
+  bodyLengthM: HORSE.noseToHindquartersM,
+  riderSetbackM: RIDER.setbackFromWithersM,
+}
+
+export function bodyScale(size: HorseSize): number {
+  return size.bodyLengthM / HORSE.noseToHindquartersM
+}
+
+export function horizontalEyeToNoseM(
+  faceAngleFromVerticalDeg: number,
+  size: HorseSize = DEFAULT_HORSE_SIZE,
+): number {
+  const angle = Math.min(80, Math.max(0, faceAngleFromVerticalDeg))
+  return HORSE.eyeFromNoseM * bodyScale(size) * Math.sin((angle * Math.PI) / 180)
+}
+
+export function landmarksForCarriage(
+  faceAngleFromVerticalDeg: number,
+  size: HorseSize = DEFAULT_HORSE_SIZE,
+): Landmark[] {
+  const scale = bodyScale(size)
+  const eyeFromNoseM = HORSE.eyeFromNoseM * scale
+  const noseAlongM = eyeFromNoseM - horizontalEyeToNoseM(faceAngleFromVerticalDeg, size)
   return [
     {
       id: 'nose',
@@ -105,21 +129,21 @@ export function landmarksForCarriage(faceAngleFromVerticalDeg: number): Landmark
       id: 'horseEye',
       label: "Horse's eye",
       sentence: "the horse's eye",
-      alongM: HORSE.eyeFromNoseM,
+      alongM: eyeFromNoseM,
       heightM: HORSE.eyeHeightM,
     },
     {
       id: 'rider',
       label: 'Rider',
       sentence: 'the rider',
-      alongM: HORSE.withersFromNoseM + RIDER.setbackFromWithersM,
+      alongM: HORSE.withersFromNoseM * scale + size.riderSetbackM,
       heightM: HORSE.withersHeightM + RIDER.eyeAboveWithersM,
     },
     {
       id: 'hindquarters',
       label: 'Hindquarters',
       sentence: 'the hindquarters',
-      alongM: HORSE.noseToHindquartersM,
+      alongM: size.bodyLengthM,
       heightM: HORSE.hindquartersHeightM,
     },
   ]

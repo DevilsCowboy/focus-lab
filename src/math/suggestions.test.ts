@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE, planFromSetup, resolveSetup } from '../model/state.ts'
 import { evaluateScene } from './scene.ts'
 import { suggestionsFor, type Suggestion } from './suggestions.ts'
+import { poseFromShot } from './topdown.ts'
 
 function planAt(angleDeg: number, fNumber = DEFAULT_STATE.fNumber) {
-  return planFromSetup(resolveSetup({ ...DEFAULT_STATE, angleDeg, fNumber }))
+  const pose = poseFromShot(DEFAULT_STATE.subjectDistanceM, angleDeg)
+  return planFromSetup(resolveSetup({ ...DEFAULT_STATE, ...pose, angleDeg, fNumber }))
 }
 
 function apply(plan: ReturnType<typeof planAt>, suggestion: Suggestion) {

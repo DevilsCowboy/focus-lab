@@ -194,7 +194,25 @@ h2 {
   font-size: 13px;
 }
 
-#diagram svg { display: block; width: 100%; height: auto; }
+#diagram svg { display: block; width: 100%; height: auto; touch-action: none; }
+#diagram { touch-action: none; }
+
+.size-card summary {
+  cursor: pointer;
+  font-family: var(--serif);
+  font-size: 22px;
+  color: var(--ink);
+}
+
+.size-card input[type="number"] {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--card-line);
+  background: #10160e;
+  color: var(--ink);
+  padding: 0 10px;
+}
 
 .caption { margin-top: 8px; font-size: 14px; }
 

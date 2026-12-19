@@ -32,7 +32,8 @@ GitHub Pages is built by `.github/workflows/pages.yml` (test, Vite build, `actio
 - **Shutter and ISO.** Saved for a later milestone.
 - **Distance.** Feet by default, with a meters toggle. The math stays in meters. This is the distance from the camera to the point you focus on.
 - **Focus.** Horse's eye, rider's eye, or an offset along the body from the horse's eye.
-- **Angle.** Head-on (0°), off-center (45°), perpendicular (90°), or any angle from 0° to 180°. The horse pivots around the focus point. 180° is from behind.
+- **Angle.** Head-on (0°), off-center (45°), perpendicular (90°), or any angle from 0° to 180°. The horse pivots around the focus point. 180° is from behind. On the top-down view, drag the horse to change distance and angle, and drag the ring by the nose to turn it. The shaded band is the sharp zone between the near and far limits, drawn square to the camera's sight line.
+- **Horse and rider size.** Closed by default. Body length and rider setback start at the cited warmblood and dressage-seat values. Reset defaults restores them.
 
 ## Formulas
 

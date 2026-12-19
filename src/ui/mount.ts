@@ -1,7 +1,8 @@
 import { cameraById } from '../model/cameras.ts'
 import { lensById } from '../model/lenses.ts'
 import { bodiesFor, lensesFor, lensMakers, lensMounts, makersFor, type BodyKind } from '../model/catalog.ts'
-import { horizontalEyeToNoseM, landmark } from '../model/dimensions.ts'
+import { DEFAULT_HORSE_SIZE, horizontalEyeToNoseM, landmark } from '../model/dimensions.ts'
+import { poseFacing, poseWithAngle, poseWithDistance } from '../math/topdown.ts'
 import {
   DEFAULT_STATE,
   loadState,
@@ -16,7 +17,7 @@ import { evaluateScene } from '../math/scene.ts'
 import { suggestionsFor, type Suggestion } from '../math/suggestions.ts'
 import { ISO_VALUES, SHUTTER_SPEEDS } from '../math/stops.ts'
 import { angleCaption, angleName, relationText, verdictCopy } from './copy.ts'
-import { diagramSvg } from './diagram.ts'
+import { diagramSvg, horseContains, sceneFromSvg } from './diagram.ts'
 
 const EYE = landmark('horseEye')
 const RIDER = landmark('rider')
@@ -146,7 +147,7 @@ export function mount(): void {
     )
   }
 
-  const publish = (options?: { writeDistance?: boolean }) => {
+  const publish = (_options?: { writeDistance?: boolean }) => {
     const setup = resolveSetup(state)
     state = {
       ...state,
@@ -154,10 +155,15 @@ export function mount(): void {
       fNumber: setup.fNumber,
       angleDeg: setup.angleDeg,
       faceAngleFromVerticalDeg: setup.faceAngleFromVerticalDeg,
+      focusXM: setup.focusXM,
+      focusYM: setup.focusYM,
+      headingDeg: setup.headingDeg,
+      bodyLengthM: setup.horseSize.bodyLengthM,
+      riderSetbackM: setup.horseSize.riderSetbackM,
       offsetFromEyeM: setup.offsetFromEyeM,
       shutter: setup.shutter,
       iso: setup.iso,
-      subjectDistanceM: options?.writeDistance ? setup.subjectDistanceM : state.subjectDistanceM,
+      subjectDistanceM: setup.subjectDistanceM,
     }
     const plan = planFromSetup(setup)
     const report = evaluateScene(plan)
@@ -204,7 +210,19 @@ export function mount(): void {
       focusAlongM: setup.focusAlongM,
       points: report.points,
       caption,
+      focusXM: setup.focusXM,
+      focusYM: setup.focusYM,
+      headingDeg: setup.headingDeg,
+      nearM: report.dof.nearM,
+      farM: report.dof.farM,
+      unit,
+      bodyLengthM: setup.horseSize.bodyLengthM,
+      riderAlongM: landmark('rider', setup.points).alongM,
     })
+    const bodyLength = document.querySelector<HTMLInputElement>('#body-length')
+    const riderSetback = document.querySelector<HTMLInputElement>('#rider-setback')
+    if (bodyLength) setValue(bodyLength, setup.horseSize.bodyLengthM.toFixed(2))
+    if (riderSetback) setValue(riderSetback, setup.horseSize.riderSetbackM.toFixed(2))
     setValue(angle, String(Math.round(setup.angleDeg)))
     for (const button of angleButtons) {
       button.classList.toggle('is-on', Number(button.dataset.angle) === Math.round(setup.angleDeg))
@@ -289,7 +307,7 @@ export function mount(): void {
       button.classList.toggle('is-on', on)
       button.setAttribute('aria-pressed', on ? 'true' : 'false')
     }
-    const gapM = horizontalEyeToNoseM(setup.faceAngleFromVerticalDeg)
+    const gapM = horizontalEyeToNoseM(setup.faceAngleFromVerticalDeg, setup.horseSize)
     faceCaption.textContent = `Face ${Math.round(setup.faceAngleFromVerticalDeg)}° from vertical. The nose sits ${formatDistance(gapM, unit)} ahead of the eye.`
 
     const stopIndex = Math.max(0, setup.allowedFNumbers.indexOf(setup.fNumber))
@@ -307,11 +325,15 @@ export function mount(): void {
   }
 
   angle.addEventListener('input', () => {
+    const pose = poseWithAngle(state, Number(angle.value))
+    state.headingDeg = pose.headingDeg
     state.angleDeg = Number(angle.value)
     publish()
   })
   for (const button of angleButtons) {
     button.addEventListener('click', () => {
+      const pose = poseWithAngle(state, Number(button.dataset.angle))
+      state.headingDeg = pose.headingDeg
       state.angleDeg = Number(button.dataset.angle)
       publish()
     })
@@ -332,6 +354,9 @@ export function mount(): void {
     const value = readNumber(distance.value)
     if (value === null) return
     state.subjectDistanceM = state.distanceUnit === 'ft' ? value * 0.3048 : value
+    const pose = poseWithDistance(state, state.subjectDistanceM)
+    state.focusXM = pose.focusXM
+    state.focusYM = pose.focusYM
     publish()
   })
   distance.addEventListener('blur', () => publish({ writeDistance: true }))
@@ -513,6 +538,65 @@ export function mount(): void {
     state.iso = Number(iso.value)
     publish()
   })
+  const bodyLength = must<HTMLInputElement>('#body-length')
+  const riderSetback = must<HTMLInputElement>('#rider-setback')
+  bodyLength.addEventListener('input', () => {
+    const value = readNumber(bodyLength.value)
+    if (value === null) return
+    state.bodyLengthM = value
+    publish()
+  })
+  riderSetback.addEventListener('input', () => {
+    const value = readNumber(riderSetback.value)
+    if (value === null) return
+    state.riderSetbackM = value
+    publish()
+  })
+  must<HTMLButtonElement>('#size-reset').addEventListener('click', () => {
+    state.bodyLengthM = DEFAULT_HORSE_SIZE.bodyLengthM
+    state.riderSetbackM = DEFAULT_HORSE_SIZE.riderSetbackM
+    publish()
+  })
+
+  let drag: 'horse' | 'turn' | null = null
+  let grabDX = 0
+  let grabDY = 0
+  diagram.addEventListener('pointerdown', (event) => {
+    const svg = diagram.querySelector('svg')
+    if (!svg) return
+    const world = sceneFromSvg(svg, event.clientX, event.clientY)
+    if (!world) return
+    const target = event.target as Element | null
+    const turn = target?.closest('[data-drag="turn"]')
+    if (turn) drag = 'turn'
+    else if (horseContains(state, world) || target?.closest('[data-drag="horse"]')) drag = 'horse'
+    else return
+    grabDX = state.focusXM - world.x
+    grabDY = state.focusYM - world.y
+    diagram.setPointerCapture(event.pointerId)
+    event.preventDefault()
+  })
+  diagram.addEventListener('pointermove', (event) => {
+    if (!drag) return
+    const svg = diagram.querySelector('svg')
+    if (!svg) return
+    const world = sceneFromSvg(svg, event.clientX, event.clientY)
+    if (!world) return
+    if (drag === 'horse') {
+      state.focusXM = world.x + grabDX
+      state.focusYM = world.y + grabDY
+    } else {
+      const pose = poseFacing(state, world)
+      state.headingDeg = pose.headingDeg
+    }
+    publish()
+  })
+  const endDrag = () => {
+    drag = null
+  }
+  diagram.addEventListener('pointerup', endDrag)
+  diagram.addEventListener('pointercancel', endDrag)
+
   must<HTMLButtonElement>('#reset').addEventListener('click', () => {
     state = { ...DEFAULT_STATE }
     publish({ writeDistance: true })
