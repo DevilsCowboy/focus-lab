@@ -304,6 +304,27 @@ input[type="range"] {
 
 .readout-row span { color: var(--muted); }
 
+.focal-type {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink);
+}
+
+.focal-type input {
+  width: 5.5rem;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--card-line);
+  background: #10160e;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 24px;
+  text-align: right;
+  padding: 0 8px;
+}
+
 .readout-row strong {
   font-family: var(--serif);
   font-size: 28px;

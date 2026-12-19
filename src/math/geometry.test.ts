@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LANDMARKS, landmark } from '../model/dimensions.ts'
+import { HORSE, LANDMARKS, horizontalEyeToNoseM, landmark, landmarksForCarriage } from '../model/dimensions.ts'
 import { depthOfField } from './dof.ts'
 import { axisDistanceM, pointDistances, slantDistanceM } from './geometry.ts'
 
@@ -86,6 +86,37 @@ describe('camera-axis distance', () => {
     const nose = points.find((point) => point.id === 'nose')!
     expect(nose.axisM).toBeLessThan(0)
     expect(nose.inFocus).toBe(false)
+  })
+
+  it('projects head carriage onto the camera axis', () => {
+    const onBit = horizontalEyeToNoseM(10)
+    expect(onBit).toBeCloseTo(HORSE.eyeFromNoseM * Math.sin((10 * Math.PI) / 180), 8)
+    expect(onBit).toBeGreaterThan(0.05)
+    expect(onBit).toBeLessThan(0.08)
+
+    const points = landmarksForCarriage(10)
+    const nose = points.find((point) => point.id === 'nose')!
+    const eye = points.find((point) => point.id === 'horseEye')!
+    expect(eye.alongM - nose.alongM).toBeCloseTo(onBit, 8)
+
+    const headOn = pointDistances({
+      subjectDistanceM: 15,
+      angleDeg: 0,
+      focusAlongM: eye.alongM,
+      focusHeightM: eye.heightM,
+      points,
+      nearM: 14,
+      farM: 16,
+    })
+    const noseAxis = headOn.find((point) => point.id === 'nose')!.axisM
+    expect(15 - noseAxis).toBeCloseTo(onBit, 8)
+
+    const stretched = landmarksForCarriage(55)
+    const stretchedGap =
+      stretched.find((point) => point.id === 'horseEye')!.alongM -
+      stretched.find((point) => point.id === 'nose')!.alongM
+    expect(stretchedGap).toBeGreaterThan(onBit)
+    expect(horizontalEyeToNoseM(90)).toBeCloseTo(horizontalEyeToNoseM(80), 8)
   })
 
   it('changes slant range by only centimeters for the rider height at 15 m', () => {

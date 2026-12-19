@@ -1,6 +1,12 @@
 import { CAMERAS, cameraById } from './cameras.ts'
 import { LENSES, lensById, widestAperture } from './lenses.ts'
-import { LANDMARKS, heightAtAlongM, landmark } from './dimensions.ts'
+import {
+  DEFAULT_FACE_ANGLE_DEG,
+  heightAtAlongM,
+  landmark,
+  landmarksForCarriage,
+  type Landmark,
+} from './dimensions.ts'
 import { circleOfConfusionMm } from '../math/dof.ts'
 import type { DistanceUnit } from '../math/format.ts'
 import { ISO_VALUES, SHUTTER_SPEEDS, clamp, nearestStop, stopsAtLeast } from '../math/stops.ts'
@@ -28,6 +34,8 @@ export interface AppState {
   /** Meters from the horse's eye toward the tail. Negative is toward the nose. */
   offsetFromEyeM: number
   angleDeg: number
+  /** Degrees from vertical. 10 is on the bit, 55 is a stretched neck. */
+  faceAngleFromVerticalDeg: number
 }
 
 export const DEFAULT_STATE: AppState = {
@@ -49,6 +57,7 @@ export const DEFAULT_STATE: AppState = {
   focusTarget: 'horseEye',
   offsetFromEyeM: 0.5,
   angleDeg: 0,
+  faceAngleFromVerticalDeg: DEFAULT_FACE_ANGLE_DEG,
 }
 
 const STORAGE_KEY = 'focus-lab.v2'
@@ -71,6 +80,8 @@ export interface ResolvedSetup {
   subjectDistanceM: number
   distanceUnit: DistanceUnit
   angleDeg: number
+  faceAngleFromVerticalDeg: number
+  points: readonly Landmark[]
   focusTarget: FocusTarget
   focusAlongM: number
   focusHeightM: number
@@ -116,11 +127,13 @@ export function resolveSetup(state: AppState): ResolvedSetup {
   const fNumber = nearestStop(state.fNumber, allowedFNumbers)
   const subjectDistanceM = clamp(state.subjectDistanceM, 1, 300)
   const angleDeg = clamp(state.angleDeg, 0, 180)
+  const faceAngleFromVerticalDeg = clamp(state.faceAngleFromVerticalDeg, 0, 80)
+  const points = landmarksForCarriage(faceAngleFromVerticalDeg)
 
-  const eye = landmark('horseEye')
-  const rider = landmark('rider')
-  const nose = landmark('nose')
-  const hind = landmark('hindquarters')
+  const eye = landmark('horseEye', points)
+  const rider = landmark('rider', points)
+  const nose = landmark('nose', points)
+  const hind = landmark('hindquarters', points)
   const offsetFromEyeM = clamp(
     state.offsetFromEyeM,
     nose.alongM - eye.alongM,
@@ -137,7 +150,7 @@ export function resolveSetup(state: AppState): ResolvedSetup {
     focusLabel = rider.label
   } else if (focusTarget === 'custom') {
     focusAlongM = eye.alongM + offsetFromEyeM
-    focusHeightM = heightAtAlongM(focusAlongM)
+    focusHeightM = heightAtAlongM(focusAlongM, points)
     focusLabel = 'Custom point'
   }
 
@@ -163,6 +176,8 @@ export function resolveSetup(state: AppState): ResolvedSetup {
     subjectDistanceM,
     distanceUnit,
     angleDeg,
+    faceAngleFromVerticalDeg,
+    points,
     focusTarget,
     focusAlongM,
     focusHeightM,
@@ -182,7 +197,7 @@ export function planFromSetup(setup: ResolvedSetup): PlanInput {
     angleDeg: setup.angleDeg,
     focusAlongM: setup.focusAlongM,
     focusHeightM: setup.focusHeightM,
-    points: LANDMARKS,
+    points: setup.points,
     allowedFNumbers: setup.allowedFNumbers,
     distanceUnit: setup.distanceUnit,
   }
@@ -217,6 +232,7 @@ export function sanitizeState(value: unknown): AppState {
     focusTarget,
     offsetFromEyeM: num(raw.offsetFromEyeM, DEFAULT_STATE.offsetFromEyeM),
     angleDeg: num(raw.angleDeg, DEFAULT_STATE.angleDeg),
+    faceAngleFromVerticalDeg: num(raw.faceAngleFromVerticalDeg, DEFAULT_STATE.faceAngleFromVerticalDeg),
   }
 }
 

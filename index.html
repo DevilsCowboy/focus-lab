@@ -47,6 +47,15 @@
         </div>
         <label class="slider-label" for="angle">Any angle, 0° to 180°</label>
         <input id="angle" type="range" min="0" max="180" step="1" value="0" />
+        <p class="slider-label">Head carriage</p>
+        <div class="segment" id="face-presets" role="group" aria-label="Head carriage">
+          <button type="button" data-face="10">On the bit</button>
+          <button type="button" data-face="30">Relaxed</button>
+          <button type="button" data-face="55">Stretched</button>
+        </div>
+        <label class="slider-label" for="face-angle">Face angle from vertical, 0° to 80°</label>
+        <input id="face-angle" type="range" min="0" max="80" step="1" value="10" />
+        <p class="caption" id="face-caption"></p>
       </section>
 
       <section class="card" id="suggest-card">
@@ -119,10 +128,14 @@
 
         <div class="readout-row">
           <span>Focal length</span>
-          <strong id="focal-readout">200 mm</strong>
+          <label class="focal-type">
+            <input id="focal-input" type="number" inputmode="decimal" min="70" max="200" step="1" value="200" />
+            <span>mm</span>
+          </label>
         </div>
         <input id="focal" type="range" min="70" max="200" step="1" value="200" />
         <div class="ends"><span id="focal-min">70</span><span id="focal-max">200</span></div>
+        <strong id="focal-readout" hidden>200 mm</strong>
 
         <div class="readout-row">
           <span>Aperture</span>

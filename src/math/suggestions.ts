@@ -1,4 +1,4 @@
-import { LANDMARKS, heightAtAlongM, landmark } from '../model/dimensions.ts'
+import { heightAtAlongM } from '../model/dimensions.ts'
 import { formatDistance, formatFStop, type DistanceUnit } from './format.ts'
 import { evaluateScene, type PlanInput, type SceneInput } from './scene.ts'
 
@@ -13,10 +13,9 @@ export interface Suggestion {
   covers?: 'all' | 'pair'
 }
 
-const EYE = landmark('horseEye')
-const RIDER = landmark('rider')
-const NOSE = landmark('nose')
-const HIND = landmark('hindquarters')
+function alongOf(input: SceneInput, id: string): number {
+  return input.points.find((point) => point.id === id)?.alongM ?? 0
+}
 
 function withChanges(input: SceneInput, changes: Partial<SceneInput>): SceneInput {
   return { ...input, ...changes }
@@ -29,15 +28,17 @@ function joinList(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
 }
 
-function describeFocus(alongM: number, unit: DistanceUnit): string {
-  const fromEye = alongM - EYE.alongM
-  const fromRider = alongM - RIDER.alongM
+function describeFocus(alongM: number, unit: DistanceUnit, input: SceneInput): string {
+  const eyeAlong = alongOf(input, 'horseEye')
+  const riderAlong = alongOf(input, 'rider')
+  const fromEye = alongM - eyeAlong
+  const fromRider = alongM - riderAlong
   if (Math.abs(fromEye) < 0.05) return "on the horse's eye"
   if (Math.abs(fromRider) < 0.05) return "on the rider's eye"
-  if (alongM < EYE.alongM) {
-    return `${formatDistance(EYE.alongM - alongM, unit)} in front of the horse's eye, toward the nose`
+  if (alongM < eyeAlong) {
+    return `${formatDistance(eyeAlong - alongM, unit)} in front of the horse's eye, toward the nose`
   }
-  if (alongM < RIDER.alongM) {
+  if (alongM < riderAlong) {
     return `between the horse's eye and the rider, ${formatDistance(fromEye, unit)} behind the eye`
   }
   if (fromRider > 0) {
@@ -123,8 +124,10 @@ function focusSuggestion(input: PlanInput): Suggestion | null {
   let bestAll: { alongM: number; slack: number } | null = null
   let bestPair: { alongM: number; slack: number } | null = null
 
-  for (let alongM = NOSE.alongM; alongM <= HIND.alongM + 1e-9; alongM += 0.02) {
-    const focusHeightM = heightAtAlongM(alongM)
+  const noseAlong = alongOf(input, 'nose')
+  const hindAlong = alongOf(input, 'hindquarters')
+  for (let alongM = noseAlong; alongM <= hindAlong + 1e-9; alongM += 0.02) {
+    const focusHeightM = heightAtAlongM(alongM, input.points)
     const report = evaluateScene(withChanges(input, { focusAlongM: alongM, focusHeightM }))
     const slack = minSlack(report.points, report.dof.nearM, report.dof.farM)
     if (report.allInFocus && (bestAll === null || slack > bestAll.slack)) {
@@ -152,7 +155,7 @@ function focusSuggestion(input: PlanInput): Suggestion | null {
       covers: 'all',
       focusAlongM: roundAlong(bestAll.alongM),
       button: 'Focus here',
-      text: `Focus ${describeFocus(bestAll.alongM, input.distanceUnit)}. Nose, horse's eye, rider, and hindquarters then all sit in the sharp zone.`,
+      text: `Focus ${describeFocus(bestAll.alongM, input.distanceUnit, input)}. Nose, horse's eye, rider, and hindquarters then all sit in the sharp zone.`,
     }
   }
 
@@ -160,11 +163,11 @@ function focusSuggestion(input: PlanInput): Suggestion | null {
     const report = evaluateScene(
       withChanges(input, {
         focusAlongM: bestPair.alongM,
-        focusHeightM: heightAtAlongM(bestPair.alongM),
+        focusHeightM: heightAtAlongM(bestPair.alongM, input.points),
       }),
     )
     const soft = report.points.filter((point) => !point.inFocus).map((point) => {
-      const landmarkPoint = LANDMARKS.find((item) => item.id === point.id)
+      const landmarkPoint = input.points.find((item) => item.id === point.id)
       return landmarkPoint?.sentence ?? point.label
     })
     const remainder =
@@ -178,7 +181,7 @@ function focusSuggestion(input: PlanInput): Suggestion | null {
       covers: 'pair',
       focusAlongM: roundAlong(bestPair.alongM),
       button: 'Focus here',
-      text: `Focus ${describeFocus(bestPair.alongM, input.distanceUnit)}. That puts the horse's eye and the rider in the sharp zone.${remainder}`,
+      text: `Focus ${describeFocus(bestPair.alongM, input.distanceUnit, input)}. That puts the horse's eye and the rider in the sharp zone.${remainder}`,
     }
   }
 

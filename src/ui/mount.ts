@@ -1,7 +1,7 @@
 import { cameraById } from '../model/cameras.ts'
 import { lensById } from '../model/lenses.ts'
 import { bodiesFor, lensesFor, lensMakers, lensMounts, makersFor, type BodyKind } from '../model/catalog.ts'
-import { landmark } from '../model/dimensions.ts'
+import { horizontalEyeToNoseM, landmark } from '../model/dimensions.ts'
 import {
   DEFAULT_STATE,
   loadState,
@@ -63,7 +63,11 @@ export function mount(): void {
   const lensMax = must<HTMLInputElement>('#lens-max')
   const lensAperture = must<HTMLInputElement>('#lens-aperture')
   const focal = must<HTMLInputElement>('#focal')
+  const focalInput = must<HTMLInputElement>('#focal-input')
   const focalReadout = must<HTMLElement>('#focal-readout')
+  const faceAngle = must<HTMLInputElement>('#face-angle')
+  const faceCaption = must<HTMLElement>('#face-caption')
+  const faceButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-face]')]
   const focalMin = must<HTMLElement>('#focal-min')
   const focalMax = must<HTMLElement>('#focal-max')
   const aperture = must<HTMLInputElement>('#aperture')
@@ -76,9 +80,7 @@ export function mount(): void {
   fillSelect(shutter, SHUTTER_SPEEDS.map((item) => ({ value: item.label, label: item.label })))
   fillSelect(iso, ISO_VALUES.map((item) => ({ value: String(item), label: String(item) })))
 
-  const nose = landmark('nose')
   const hind = landmark('hindquarters')
-  offset.min = String(nose.alongM - EYE.alongM)
   offset.max = String(hind.alongM - EYE.alongM)
 
   let state = loadState()
@@ -151,6 +153,7 @@ export function mount(): void {
       focalLengthMm: setup.focalLengthMm,
       fNumber: setup.fNumber,
       angleDeg: setup.angleDeg,
+      faceAngleFromVerticalDeg: setup.faceAngleFromVerticalDeg,
       offsetFromEyeM: setup.offsetFromEyeM,
       shutter: setup.shutter,
       iso: setup.iso,
@@ -247,6 +250,8 @@ export function mount(): void {
       input.checked = input.value === setup.focusTarget
     }
     customFocus.hidden = setup.focusTarget !== 'custom'
+    const nose = landmark('nose', setup.points)
+    offset.min = String(nose.alongM - landmark('horseEye', setup.points).alongM)
     setValue(offset, String(setup.offsetFromEyeM))
     offsetLabel.textContent = formatOffsetFromEye(setup.offsetFromEyeM, unit)
 
@@ -265,12 +270,27 @@ export function mount(): void {
     setValue(lensMax, trimNumber(state.customMaxFocalMm))
     setValue(lensAperture, trimNumber(state.customMaxAperture))
 
+    const prime = setup.minFocalMm === setup.maxFocalMm
     focal.min = String(setup.minFocalMm)
     focal.max = String(setup.maxFocalMm)
+    focal.disabled = prime
     setValue(focal, String(Math.round(setup.focalLengthMm)))
+    focalInput.min = String(setup.minFocalMm)
+    focalInput.max = String(setup.maxFocalMm)
+    focalInput.disabled = prime
+    setValue(focalInput, String(Math.round(setup.focalLengthMm)))
     focalReadout.textContent = formatFocalLength(setup.focalLengthMm)
     focalMin.textContent = String(Math.round(setup.minFocalMm))
     focalMax.textContent = String(Math.round(setup.maxFocalMm))
+
+    setValue(faceAngle, String(Math.round(setup.faceAngleFromVerticalDeg)))
+    for (const button of faceButtons) {
+      const on = Number(button.dataset.face) === Math.round(setup.faceAngleFromVerticalDeg)
+      button.classList.toggle('is-on', on)
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+    }
+    const gapM = horizontalEyeToNoseM(setup.faceAngleFromVerticalDeg)
+    faceCaption.textContent = `Face ${Math.round(setup.faceAngleFromVerticalDeg)}° from vertical. The nose sits ${formatDistance(gapM, unit)} ahead of the eye.`
 
     const stopIndex = Math.max(0, setup.allowedFNumbers.indexOf(setup.fNumber))
     aperture.max = String(Math.max(0, setup.allowedFNumbers.length - 1))
@@ -460,6 +480,24 @@ export function mount(): void {
     state.focalLengthMm = Number(focal.value)
     publish()
   })
+  const applyTypedFocal = () => {
+    const value = readNumber(focalInput.value)
+    if (value === null) return
+    state.focalLengthMm = value
+    publish()
+  }
+  focalInput.addEventListener('input', applyTypedFocal)
+  focalInput.addEventListener('change', applyTypedFocal)
+  faceAngle.addEventListener('input', () => {
+    state.faceAngleFromVerticalDeg = Number(faceAngle.value)
+    publish()
+  })
+  for (const button of faceButtons) {
+    button.addEventListener('click', () => {
+      state.faceAngleFromVerticalDeg = Number(button.dataset.face)
+      publish()
+    })
+  }
   aperture.addEventListener('input', () => {
     const setup = resolveSetup(state)
     const next = setup.allowedFNumbers[Number(aperture.value)]

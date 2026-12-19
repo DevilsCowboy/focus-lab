@@ -14,8 +14,9 @@
  *   neck's forward reach.
  * - Head length 0.64 m is a bit under two-fifths of withers height, the usual
  *   proportion quoted for a riding horse.
- * - The eye sits 0.38 m behind the muzzle, in the rear half of that long face.
- * - Withers are placed 1.10 m back from the muzzle on this horizontal axis.
+ * - The eye sits 0.38 m from the muzzle along the face (Peter Goody, Horse Anatomy).
+ *   That 0.38 m is the face length used for head carriage, not a horizontal gap.
+ * - Withers are placed 1.10 m back from the muzzle when the face is horizontal.
  *
  * Rider
  * - The eye/torso reference is 0.20 m behind the withers, in the saddle rather
@@ -71,46 +72,70 @@ export interface Landmark {
   heightM: number
 }
 
-export const LANDMARKS: readonly Landmark[] = [
-  {
-    id: 'nose',
-    label: 'Nose',
-    sentence: 'the nose',
-    alongM: 0,
-    heightM: HORSE.noseHeightM,
-  },
-  {
-    id: 'horseEye',
-    label: "Horse's eye",
-    sentence: "the horse's eye",
-    alongM: HORSE.eyeFromNoseM,
-    heightM: HORSE.eyeHeightM,
-  },
-  {
-    id: 'rider',
-    label: 'Rider',
-    sentence: 'the rider',
-    alongM: HORSE.withersFromNoseM + RIDER.setbackFromWithersM,
-    heightM: HORSE.withersHeightM + RIDER.eyeAboveWithersM,
-  },
-  {
-    id: 'hindquarters',
-    label: 'Hindquarters',
-    sentence: 'the hindquarters',
-    alongM: HORSE.noseToHindquartersM,
-    heightM: HORSE.hindquartersHeightM,
-  },
-]
+/** Face angle from vertical. 0° is a vertical face; 90° is a horizontal face. */
+export const DEFAULT_FACE_ANGLE_DEG = 10
 
-export function landmark(id: LandmarkId): Landmark {
-  const found = LANDMARKS.find((item) => item.id === id)
+export const FACE_PRESETS = [
+  { id: 'bit', label: 'On the bit', angleDeg: 10 },
+  { id: 'relaxed', label: 'Relaxed', angleDeg: 30 },
+  { id: 'stretched', label: 'Stretched', angleDeg: 55 },
+] as const
+
+/**
+ * Horizontal distance from the eye forward to the nose.
+ * A vertical face puts the nose almost under the eye; the gap grows as the
+ * face tips toward horizontal: eye-to-muzzle × sin(angle from vertical).
+ */
+export function horizontalEyeToNoseM(faceAngleFromVerticalDeg: number): number {
+  const angle = Math.min(80, Math.max(0, faceAngleFromVerticalDeg))
+  return HORSE.eyeFromNoseM * Math.sin((angle * Math.PI) / 180)
+}
+
+export function landmarksForCarriage(faceAngleFromVerticalDeg: number): Landmark[] {
+  const noseAlongM = HORSE.eyeFromNoseM - horizontalEyeToNoseM(faceAngleFromVerticalDeg)
+  return [
+    {
+      id: 'nose',
+      label: 'Nose',
+      sentence: 'the nose',
+      alongM: noseAlongM,
+      heightM: HORSE.noseHeightM,
+    },
+    {
+      id: 'horseEye',
+      label: "Horse's eye",
+      sentence: "the horse's eye",
+      alongM: HORSE.eyeFromNoseM,
+      heightM: HORSE.eyeHeightM,
+    },
+    {
+      id: 'rider',
+      label: 'Rider',
+      sentence: 'the rider',
+      alongM: HORSE.withersFromNoseM + RIDER.setbackFromWithersM,
+      heightM: HORSE.withersHeightM + RIDER.eyeAboveWithersM,
+    },
+    {
+      id: 'hindquarters',
+      label: 'Hindquarters',
+      sentence: 'the hindquarters',
+      alongM: HORSE.noseToHindquartersM,
+      heightM: HORSE.hindquartersHeightM,
+    },
+  ]
+}
+
+/** Default shot: on the bit, about 10° from vertical. */
+export const LANDMARKS: readonly Landmark[] = landmarksForCarriage(DEFAULT_FACE_ANGLE_DEG)
+
+export function landmark(id: LandmarkId, points: readonly Landmark[] = LANDMARKS): Landmark {
+  const found = points.find((item) => item.id === id)
   if (!found) throw new Error(`Unknown landmark ${id}`)
   return found
 }
 
 /** Height of a point on the body axis, interpolated between landmarks. */
-export function heightAtAlongM(alongM: number): number {
-  const points = LANDMARKS
+export function heightAtAlongM(alongM: number, points: readonly Landmark[] = LANDMARKS): number {
   const first = points[0]
   const last = points[points.length - 1]
   if (!first || !last) return HORSE.withersHeightM

@@ -85,14 +85,14 @@ All of the lengths live in `src/model/dimensions.ts`.
 | Point | From the muzzle | Height |
 | --- | --- | --- |
 | Nose | 0 | 1.45 m |
-| Horse's eye | 0.38 m | 1.70 m |
+| Horse's eye | 0.38 m along the face from the muzzle | 1.70 m |
 | Withers (used to place the rider) | 1.10 m | 1.65 m |
 | Rider's eye | 1.30 m | 2.40 m |
 | Hindquarters (point of buttock) | 2.45 m | 1.50 m |
 
 - **1.65 m at the withers** is about 16.1 hands. One hand is 4 inches, 0.1016 m ([Hand (unit)](https://en.wikipedia.org/wiki/Hand_(unit))). That sits in the 16–17 hh dressage range this tool is for.
 - **2.45 m from muzzle to point of buttock** is the brief's 2.4–2.5 m nose-to-tail length. Conformation teaching takes point of shoulder to point of buttock as about equal to withers height (see the British Horse Society conformation notes, and the same proportion in riding manuals). The extra length here is the head plus the neck's forward reach.
-- **Head length 0.64 m** is a bit under two-fifths of withers height, the proportion usually quoted for a riding horse. The eye is placed 0.38 m back from the muzzle, in the rear half of that face (Peter Goody, *Horse Anatomy*, Dover, for the orbit sitting well behind a long muzzle).
+- **Head length 0.64 m** is a bit under two-fifths of withers height, the proportion usually quoted for a riding horse. The eye-to-muzzle distance along the face is 0.38 m, in the rear half of that face (Peter Goody, *Horse Anatomy*, Dover: the orbit sits well behind a long muzzle). Head carriage turns that face length into a horizontal gap, `0.38 × sin(angle from vertical)`. On the bit, about 10° from vertical, the nose sits about 0.066 m (0.22 ft) ahead of the eye. The camera-axis distance still multiplies that horizontal gap by `cos(angle)`.
 - **Rider.** The eye/torso mark is 0.20 m behind the withers, in the saddle rather than over the withers. The aligned ear–shoulder–hip–heel seat is the one described in the German National Equestrian Federation's *The Principles of Riding*. Seated eye height above a seat for an average adult is on the order of 0.74–0.80 m (Stephen Pheasant and Christine Haslegrave, *Bodyspace*). The model uses 0.75 m above the withers, treating saddle thickness and the dip of the back as a wash. The 0.20 m setback is a model distance, not a published mean.
 
 Sensor sizes and lens formulas live in `src/model/catalog.ts`. They follow the maker spec sheets: Nikon Imaging (FX 35.9 × 23.9 mm, DX 23.5 × 15.7 mm, and the D750's 35.9 × 24.0 mm), Canon (full-frame 36 × 24 mm, with the 6D Mark II, R6 Mark II, and R8 at 35.9 × 23.9 or 35.9 × 24.0 mm, and APS-C at 22.3 × 14.8 or 22.3 × 14.9 mm), Sony (α7 IV and α7C II 35.9 × 23.9 mm, α7R V 35.7 × 23.8 mm, α1 35.9 × 24.0 mm, α9 III 35.6 × 23.8 mm, α6700 23.3 × 15.5 mm), Fujifilm (X-series 23.5 × 15.6 mm, GFX 43.8 × 32.9 mm), Panasonic (S-series 35.6 × 23.8 mm, Micro Four Thirds 17.3 × 13.0 mm), OM System (17.4 × 13.0 mm), Ricoh Imaging Pentax (K-1 Mark II 35.9 × 24.0 mm, K-3 Mark III 23.5 × 15.6 mm), Leica (M11, SL3, and Q3 at 36 × 24 mm), and Hasselblad (X2D 100C 43.8 × 32.9 mm). The same pages list the focal ranges and maximum apertures used for each lens. Wikipedia's camera and lens specification tables match these figures.
@@ -107,7 +107,7 @@ Sensor sizes and lens formulas live in `src/model/catalog.ts`. They follow the m
 
 ## Credits
 
-The side-view horse and rider is the path from [Horse Riding - The Noun Project.svg](https://commons.wikimedia.org/wiki/File:Horse_Riding_-_The_Noun_Project.svg) on Wikimedia Commons (Noun Project icon 12532, “Road Signs”), dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). It is flipped so the head points left, and the focus dots are placed on that drawing. The top-down plan is original to this project.
+The side-view horse and rider is the path from [Horse Riding - The Noun Project.svg](https://commons.wikimedia.org/wiki/File:Horse_Riding_-_The_Noun_Project.svg) on Wikimedia Commons (Noun Project icon 12532, “Road Signs”), dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). It is flipped so the head points left, and the focus dots are placed on that drawing. The near foreleg below the cannon was redrawn from the standing side view in Sawrey Gilpin’s [Horse Standing, Side View Facing Right](https://commons.wikimedia.org/wiki/File:Sawrey_Gilpin_-_Horse_Standing,_Side_View_Facing_Right_-_B2001.2.831_-_Yale_Center_for_British_Art.jpg) (Yale Center for British Art, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)): slender cannon, fetlock, pastern near 45°, and a hoof wall that slopes forward onto a flat sole. The top-down plan is original to this project.
 
 ## Not in this version
 
