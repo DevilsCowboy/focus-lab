@@ -194,6 +194,9 @@ h2 {
   font-size: 13px;
 }
 
+#scene-modes { margin: 8px 0 4px; }
+#scene-modes button { font-size: 13px; padding: 8px 6px; }
+
 #diagram svg { display: block; width: 100%; height: auto; touch-action: none; }
 #diagram { touch-action: none; }
 

@@ -1,6 +1,7 @@
 import type { PointDistance } from '../math/geometry.ts'
 import { formatDistance, type DistanceUnit } from '../math/format.ts'
 import { headingVector } from '../math/topdown.ts'
+import { arenaById, railStationLabel, type SceneMode } from '../math/arena.ts'
 
 const SHARP = '#d6e58a'
 const SOFT = '#e3926a'
@@ -34,33 +35,54 @@ export function diagramSvg(args: {
   unit: DistanceUnit
   bodyLengthM: number
   riderAlongM: number
+  sceneMode: SceneMode
+  cameraXM: number
+  cameraYM: number
+  horseXM: number
+  horseYM: number
 }): string {
-  const distance = Math.hypot(args.focusXM, args.focusYM)
-  const farReach = args.farM ?? distance + 3
-  const reach = Math.max(distance + 2.2, farReach + 0.8, 8)
-  const scale = Math.min(32, 460 / reach)
+  const arena = args.sceneMode === 'field' ? null : arenaById(args.sceneMode)
+  const view = arena ? arenaView(arena.lengthM) : fieldView(args)
+  const scale = view.scale
   const outline = planPath(args.focusAlongM, scale, args.bodyLengthM)
   const focusIsLandmark = args.points.some((point) => Math.abs(point.alongM - args.focusAlongM) < 0.03)
   const custom = focusIsLandmark ? '' : `<circle cx="0" cy="0" r="5" fill="none" stroke="${BRASS}" stroke-width="2"/>`
-  const focusX = CAM_X + args.focusXM * scale
-  const focusY = CAM_Y - args.focusYM * scale
+  const focusWorldX = arena ? args.horseXM : args.focusXM
+  const focusWorldY = arena ? args.horseYM : args.focusYM
+  const cameraWorldX = arena ? args.cameraXM : 0
+  const cameraWorldY = arena ? args.cameraYM : 0
+  const focusX = view.originX + focusWorldX * scale
+  const focusY = view.originY - focusWorldY * scale
+  const cameraX = view.originX + cameraWorldX * scale
+  const cameraY = view.originY - cameraWorldY * scale
   const nose = args.points.find((point) => point.id === 'nose')
   const noseAlong = nose?.alongM ?? 0
-  const handleLocal = (noseAlong - args.focusAlongM) * scale - 22
+  const handleLocal = (noseAlong - args.focusAlongM) * scale - 16
+  const station =
+    arena === null
+      ? ''
+      : `<text x="16" y="${(view.height - 8).toFixed(1)}" fill="${BRASS}" font-size="12" font-family="system-ui, sans-serif">${escapeText(railStationLabel({ x: args.cameraXM, y: args.cameraYM }, arena))}</text>`
+  const hint = arena ? 'Top-down · drag the rail camera or the horse' : 'Top-down · drag the horse, turn the ring'
 
-  return `<svg viewBox="0 0 360 820" role="img" aria-label="${escapeText(args.caption)}" data-cam-x="${CAM_X}" data-cam-y="${CAM_Y}" data-scale="${scale.toFixed(4)}">
+  return `<svg viewBox="0 0 360 ${view.height}" role="img" aria-label="${escapeText(args.caption)}" data-origin-x="${view.originX.toFixed(2)}" data-origin-y="${view.originY.toFixed(2)}" data-scale="${scale.toFixed(4)}">
     <text x="16" y="16" fill="#b4b09e" font-size="11" font-family="system-ui, sans-serif">Side</text>
     <g transform="translate(317.5 7.5) scale(-2.75 2.75)">
       <path d="${SIDE_TRACE}" fill="${HORSE}"/>
     </g>
     ${sideDots(args)}
-    <text x="16" y="286" fill="#b4b09e" font-size="11" font-family="system-ui, sans-serif">Top-down · drag the horse, turn the ring</text>
-    ${dofBand(args, scale)}
-    <line x1="${CAM_X}" y1="${CAM_Y}" x2="${focusX.toFixed(1)}" y2="${focusY.toFixed(1)}" stroke="${BRASS}" stroke-width="1.2" stroke-dasharray="3 3"/>
-    <path d="M${CAM_X} ${CAM_Y + 8} l-8 -14 h16 z" fill="${BRASS}"/>
-    <text x="${CAM_X + 12}" y="${CAM_Y + 4}" fill="#b4b09e" font-size="10" font-family="system-ui, sans-serif">Camera</text>
+    <text x="16" y="286" fill="#b4b09e" font-size="11" font-family="system-ui, sans-serif">${hint}</text>
+    ${arena ? arenaDrawing(arena, view, args.unit, false) : ''}
+    ${dofBand(args, scale, cameraX, cameraY, focusWorldX - cameraWorldX, focusWorldY - cameraWorldY)}
+    <line x1="${cameraX.toFixed(1)}" y1="${cameraY.toFixed(1)}" x2="${focusX.toFixed(1)}" y2="${focusY.toFixed(1)}" stroke="${BRASS}" stroke-width="1.2" stroke-dasharray="3 3"/>
+    <g data-drag="camera">
+      <circle cx="${cameraX.toFixed(1)}" cy="${cameraY.toFixed(1)}" r="14" fill="transparent"/>
+      <path d="M${cameraX.toFixed(1)} ${(cameraY + 8).toFixed(1)} l-8 -14 h16 z" fill="${BRASS}"/>
+    </g>
+    <text x="${(cameraX + 12).toFixed(1)}" y="${(cameraY + 4).toFixed(1)}" fill="#b4b09e" font-size="10" font-family="system-ui, sans-serif">Camera</text>
+    ${station}
+    ${arena ? arenaDrawing(arena, view, args.unit, true) : ''}
     <g data-drag="horse" transform="translate(${focusX.toFixed(1)} ${focusY.toFixed(1)}) rotate(${(-args.headingDeg).toFixed(2)})">
-      <ellipse cx="0" cy="0" rx="${(1.7 * scale).toFixed(1)}" ry="${(0.55 * scale).toFixed(1)}" fill="transparent"/>
+      <ellipse cx="0" cy="0" rx="${Math.max(18, 1.7 * scale).toFixed(1)}" ry="${Math.max(12, 0.55 * scale).toFixed(1)}" fill="transparent"/>
       <path d="${outline}" fill="${HORSE}" stroke="${LINE}" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round"/>
       <ellipse cx="${px(args.riderAlongM, args.focusAlongM, scale)}" cy="0" rx="${(0.11 * scale).toFixed(1)}" ry="${(0.22 * scale).toFixed(1)}" fill="${RIDER}" stroke="${BRASS}" stroke-width="1.25"/>
       <circle cx="${px(args.riderAlongM - 0.2, args.focusAlongM, scale)}" cy="0" r="${(0.08 * scale).toFixed(1)}" fill="${HELMET}" stroke="${BRASS}" stroke-width="1.2"/>
@@ -72,26 +94,76 @@ export function diagramSvg(args: {
   </svg>`
 }
 
+interface SceneView {
+  scale: number
+  originX: number
+  originY: number
+  height: number
+}
+
+function fieldView(args: { focusXM: number; focusYM: number; farM: number | null }): SceneView {
+  const distance = Math.hypot(args.focusXM, args.focusYM)
+  const farReach = args.farM ?? distance + 3
+  const reach = Math.max(distance + 2.2, farReach + 0.8, 8)
+  const scale = Math.min(32, 460 / reach)
+  return { scale, originX: CAM_X, originY: CAM_Y, height: 820 }
+}
+
+function arenaView(lengthM: number): SceneView {
+  const padM = 2.8
+  const scale = Math.min(13.4, 320 / (20 + padM * 2))
+  const originX = 180 - 10 * scale
+  const originY = 300 + (lengthM + padM) * scale
+  return { scale, originX, originY, height: originY + padM * scale + 22 }
+}
+
+function arenaDrawing(
+  arena: ReturnType<typeof arenaById>,
+  view: SceneView,
+  unit: DistanceUnit,
+  lettersOnly: boolean,
+): string {
+  const x0 = view.originX
+  const y0 = view.originY
+  const y1 = view.originY - arena.lengthM * view.scale
+  const letters = arena.letters
+    .map((letter) => {
+      const x = view.originX + letter.x * view.scale
+      const y = view.originY - letter.y * view.scale
+      const fill = letter.rail ? '#e8e0c8' : '#8d917f'
+      const size = letter.rail ? 11 : 10
+      return `<text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" fill="${fill}" font-size="${size}" font-family="system-ui, sans-serif">${letter.id}</text>`
+    })
+    .join('')
+  if (lettersOnly) return letters
+  const size = `${formatDistance(arena.widthM, unit)} × ${formatDistance(arena.lengthM, unit)}`
+  return `<rect x="${x0.toFixed(1)}" y="${y1.toFixed(1)}" width="${(arena.widthM * view.scale).toFixed(1)}" height="${(arena.lengthM * view.scale).toFixed(1)}" fill="#24301c" stroke="#d5e2b8" stroke-width="1.6"/>
+    <line x1="${(view.originX + 10 * view.scale).toFixed(1)}" y1="${y0.toFixed(1)}" x2="${(view.originX + 10 * view.scale).toFixed(1)}" y2="${y1.toFixed(1)}" stroke="#3c4a32" stroke-dasharray="2 4"/>
+    <text x="344" y="286" text-anchor="end" fill="#b4b09e" font-size="11" font-family="system-ui, sans-serif">${size}</text>`
+}
+
 function dofBand(
   args: {
-    focusXM: number
-    focusYM: number
     nearM: number
     farM: number | null
     unit: DistanceUnit
   },
   scale: number,
+  cameraX: number,
+  cameraY: number,
+  axisX: number,
+  axisY: number,
 ): string {
-  const distance = Math.hypot(args.focusXM, args.focusYM)
+  const distance = Math.hypot(axisX, axisY)
   if (distance < 0.05) return ''
-  const ux = args.focusXM / distance
-  const uy = args.focusYM / distance
+  const ux = axisX / distance
+  const uy = axisY / distance
   const px = -uy
   const py = ux
-  const span = 7
+  const span = 8
   const lineAt = (depth: number) => {
-    const cx = CAM_X + ux * depth * scale
-    const cy = CAM_Y - uy * depth * scale
+    const cx = cameraX + ux * depth * scale
+    const cy = cameraY - uy * depth * scale
     const dx = px * span * scale
     const dy = -py * span * scale
     return { x1: cx - dx, y1: cy - dy, x2: cx + dx, y2: cy + dy, cx, cy }
@@ -107,8 +179,7 @@ function dofBand(
     <line x1="${near.x1.toFixed(1)}" y1="${near.y1.toFixed(1)}" x2="${near.x2.toFixed(1)}" y2="${near.y2.toFixed(1)}" stroke="#d6e58a" stroke-width="1.2"/>
     <line x1="${far.x1.toFixed(1)}" y1="${far.y1.toFixed(1)}" x2="${far.x2.toFixed(1)}" y2="${far.y2.toFixed(1)}" stroke="#d6e58a" stroke-width="1.2"/>
     <line x1="${focus.x1.toFixed(1)}" y1="${focus.y1.toFixed(1)}" x2="${focus.x2.toFixed(1)}" y2="${focus.y2.toFixed(1)}" stroke="${BRASS}" stroke-width="1" stroke-dasharray="2 3"/>
-    <text x="8" y="${near.y1.toFixed(1)}" fill="#d6e58a" font-size="10" font-family="system-ui, sans-serif">${nearLabel}</text>
-    <text x="8" y="${far.y1.toFixed(1)}" fill="#d6e58a" font-size="10" font-family="system-ui, sans-serif">${farLabel}</text>`
+    <text x="16" y="302" fill="#d6e58a" font-size="10" font-family="system-ui, sans-serif">${nearLabel} – ${farLabel}</text>`
 }
 
 /** Source-space points on the traced silhouette, before the side-view transform. */
@@ -195,11 +266,11 @@ export function sceneFromSvg(
   point.x = clientX
   point.y = clientY
   const local = point.matrixTransform(matrix.inverse())
-  const camX = Number(svg.dataset.camX)
-  const camY = Number(svg.dataset.camY)
+  const originX = Number(svg.dataset.originX)
+  const originY = Number(svg.dataset.originY)
   const scale = Number(svg.dataset.scale)
   if (!(scale > 0)) return null
-  return { x: (local.x - camX) / scale, y: (camY - local.y) / scale }
+  return { x: (local.x - originX) / scale, y: (originY - local.y) / scale }
 }
 
 export function horseContains(

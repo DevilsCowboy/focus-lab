@@ -3,6 +3,8 @@ import { lensById } from '../model/lenses.ts'
 import { bodiesFor, lensesFor, lensMakers, lensMounts, makersFor, type BodyKind } from '../model/catalog.ts'
 import { DEFAULT_HORSE_SIZE, horizontalEyeToNoseM, landmark } from '../model/dimensions.ts'
 import { poseFacing, poseWithAngle, poseWithDistance } from '../math/topdown.ts'
+import { arenaById, clampHorseToArena, snapCameraToRail, type SceneMode } from '../math/arena.ts'
+import { stanceForMode } from '../model/state.ts'
 import {
   DEFAULT_STATE,
   loadState,
@@ -160,6 +162,11 @@ export function mount(): void {
       headingDeg: setup.headingDeg,
       bodyLengthM: setup.horseSize.bodyLengthM,
       riderSetbackM: setup.horseSize.riderSetbackM,
+      sceneMode: setup.sceneMode,
+      cameraXM: setup.cameraXM,
+      cameraYM: setup.cameraYM,
+      horseXM: setup.horseXM,
+      horseYM: setup.horseYM,
       offsetFromEyeM: setup.offsetFromEyeM,
       shutter: setup.shutter,
       iso: setup.iso,
@@ -218,7 +225,17 @@ export function mount(): void {
       unit,
       bodyLengthM: setup.horseSize.bodyLengthM,
       riderAlongM: landmark('rider', setup.points).alongM,
+      sceneMode: setup.sceneMode,
+      cameraXM: setup.cameraXM,
+      cameraYM: setup.cameraYM,
+      horseXM: setup.horseXM,
+      horseYM: setup.horseYM,
     })
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-scene]')) {
+      const on = button.dataset.scene === setup.sceneMode
+      button.classList.toggle('is-on', on)
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+    }
     const bodyLength = document.querySelector<HTMLInputElement>('#body-length')
     const riderSetback = document.querySelector<HTMLInputElement>('#rider-setback')
     if (bodyLength) setValue(bodyLength, setup.horseSize.bodyLengthM.toFixed(2))
@@ -325,14 +342,14 @@ export function mount(): void {
   }
 
   angle.addEventListener('input', () => {
-    const pose = poseWithAngle(state, Number(angle.value))
+    const pose = poseWithAngle(horsePose(state), Number(angle.value))
     state.headingDeg = pose.headingDeg
     state.angleDeg = Number(angle.value)
     publish()
   })
   for (const button of angleButtons) {
     button.addEventListener('click', () => {
-      const pose = poseWithAngle(state, Number(button.dataset.angle))
+      const pose = poseWithAngle(horsePose(state), Number(button.dataset.angle))
       state.headingDeg = pose.headingDeg
       state.angleDeg = Number(button.dataset.angle)
       publish()
@@ -345,7 +362,7 @@ export function mount(): void {
     const suggestion = latestSuggestions[Number(button.dataset.suggestion)]
     if (!suggestion) return
     if (suggestion.fNumber !== undefined) state.fNumber = suggestion.fNumber
-    if (suggestion.subjectDistanceM !== undefined) state.subjectDistanceM = suggestion.subjectDistanceM
+    if (suggestion.subjectDistanceM !== undefined) applyDistance(state, suggestion.subjectDistanceM)
     if (suggestion.focusAlongM !== undefined) applyFocus(state, suggestion.focusAlongM)
     publish({ writeDistance: true })
   })
@@ -354,9 +371,7 @@ export function mount(): void {
     const value = readNumber(distance.value)
     if (value === null) return
     state.subjectDistanceM = state.distanceUnit === 'ft' ? value * 0.3048 : value
-    const pose = poseWithDistance(state, state.subjectDistanceM)
-    state.focusXM = pose.focusXM
-    state.focusYM = pose.focusYM
+    applyDistance(state, state.subjectDistanceM)
     publish()
   })
   distance.addEventListener('blur', () => publish({ writeDistance: true }))
@@ -558,7 +573,15 @@ export function mount(): void {
     publish()
   })
 
-  let drag: 'horse' | 'turn' | null = null
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-scene]')) {
+    button.addEventListener('click', () => {
+      const mode = button.dataset.scene as SceneMode
+      state = { ...state, ...stanceForMode(mode) }
+      publish({ writeDistance: true })
+    })
+  }
+
+  let drag: 'horse' | 'turn' | 'camera' | null = null
   let grabDX = 0
   let grabDY = 0
   diagram.addEventListener('pointerdown', (event) => {
@@ -568,11 +591,14 @@ export function mount(): void {
     if (!world) return
     const target = event.target as Element | null
     const turn = target?.closest('[data-drag="turn"]')
+    const cameraHit = target?.closest('[data-drag="camera"]')
     if (turn) drag = 'turn'
-    else if (horseContains(state, world) || target?.closest('[data-drag="horse"]')) drag = 'horse'
+    else if (state.sceneMode !== 'field' && cameraHit) drag = 'camera'
+    else if (horseContains(horsePose(state), world) || target?.closest('[data-drag="horse"]')) drag = 'horse'
     else return
-    grabDX = state.focusXM - world.x
-    grabDY = state.focusYM - world.y
+    const focus = horsePose(state)
+    grabDX = focus.focusXM - world.x
+    grabDY = focus.focusYM - world.y
     diagram.setPointerCapture(event.pointerId)
     event.preventDefault()
   })
@@ -582,11 +608,21 @@ export function mount(): void {
     if (!svg) return
     const world = sceneFromSvg(svg, event.clientX, event.clientY)
     if (!world) return
-    if (drag === 'horse') {
-      state.focusXM = world.x + grabDX
-      state.focusYM = world.y + grabDY
+    if (drag === 'camera' && state.sceneMode !== 'field') {
+      const snapped = snapCameraToRail(world.x, world.y, arenaById(state.sceneMode))
+      state.cameraXM = snapped.x
+      state.cameraYM = snapped.y
+    } else if (drag === 'horse') {
+      if (state.sceneMode === 'field') {
+        state.focusXM = world.x + grabDX
+        state.focusYM = world.y + grabDY
+      } else {
+        const horse = clampHorseToArena(world.x + grabDX, world.y + grabDY, arenaById(state.sceneMode))
+        state.horseXM = horse.x
+        state.horseYM = horse.y
+      }
     } else {
-      const pose = poseFacing(state, world)
+      const pose = poseFacing(horsePose(state), world)
       state.headingDeg = pose.headingDeg
     }
     publish()
@@ -603,6 +639,36 @@ export function mount(): void {
   })
 
   publish({ writeDistance: true })
+}
+
+function horsePose(state: AppState): { focusXM: number; focusYM: number; headingDeg: number } {
+  if (state.sceneMode === 'field') {
+    return { focusXM: state.focusXM, focusYM: state.focusYM, headingDeg: state.headingDeg }
+  }
+  return {
+    focusXM: state.horseXM - state.cameraXM,
+    focusYM: state.horseYM - state.cameraYM,
+    headingDeg: state.headingDeg,
+  }
+}
+
+function applyDistance(state: AppState, meters: number): void {
+  if (state.sceneMode === 'field') {
+    const pose = poseWithDistance(state, meters)
+    state.focusXM = pose.focusXM
+    state.focusYM = pose.focusYM
+    return
+  }
+  const dx = state.horseXM - state.cameraXM
+  const dy = state.horseYM - state.cameraYM
+  const dist = Math.hypot(dx, dy) || 1
+  const horse = clampHorseToArena(
+    state.cameraXM + (dx / dist) * meters,
+    state.cameraYM + (dy / dist) * meters,
+    arenaById(state.sceneMode),
+  )
+  state.horseXM = horse.x
+  state.horseYM = horse.y
 }
 
 function applyFocus(state: AppState, alongM: number): void {

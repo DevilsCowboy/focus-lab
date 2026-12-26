@@ -34,6 +34,13 @@ GitHub Pages is built by `.github/workflows/pages.yml` (test, Vite build, `actio
 - **Focus.** Horse's eye, rider's eye, or an offset along the body from the horse's eye.
 - **Angle.** Head-on (0°), off-center (45°), perpendicular (90°), or any angle from 0° to 180°. The horse pivots around the focus point. 180° is from behind. On the top-down view, drag the horse to change distance and angle, and drag the ring by the nose to turn it. The shaded band is the sharp zone between the near and far limits, drawn square to the camera's sight line.
 - **Horse and rider size.** Closed by default. Body length and rider setback start at the cited warmblood and dressage-seat values. Reset defaults restores them.
+- **Arena.** Open field, or a 20×40 m or 20×60 m dressage arena drawn to scale. The photographer drags along the rail and stays aimed at the horse. The horse stays inside the arena. Arena size labels follow the feet or meters toggle.
+
+## Arena letters
+
+The competition arena is 60 m long and 20 m wide, measured inside the enclosure. [FEI Dressage Rules](https://inside.fei.org/sites/default/files/FEI_Dressage_Rules_2026_Clean_Version.pdf), 26th edition with updates effective 1 January 2026, Article 411 and Annex 1. Annex 1 places the long-side letters 6 m from the short sides and 12 m apart: K, V, E, S, H on one side and F, P, B, R, M on the other, with A and C at the centers of the short sides. The center line carries D, L, X, I, and G.
+
+The 20×40 m small arena, used for USEF introductory and other lower-level tests, keeps the 6 m corner offset. E and B sit at the 20 m midpoint, 14 m from the neighboring letters. Its letters are A, K, E, H, C, M, B, F, with D, X, and G on the center line.
 
 ## Formulas
 
@@ -112,4 +119,4 @@ The side-view horse and rider is the path from [Horse Riding - The Noun Project.
 
 ## Not in this version
 
-Milestone 2 is a draggable top-down view: drag the camera around the horse, and drag the focus point along the body, using the geometry module already here. Also still open: editing the horse and rider dimensions, and using the stored shutter speed and ISO for a motion-blur note.
+Milestone 4 is tables and lighting. Still open: using the stored shutter speed and ISO for a motion-blur note.

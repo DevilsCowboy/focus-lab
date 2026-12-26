@@ -10,6 +10,13 @@ import {
   type Landmark,
 } from './dimensions.ts'
 import {
+  arenaById,
+  clampHorseToArena,
+  defaultArenaStance,
+  snapCameraToRail,
+  type SceneMode,
+} from '../math/arena.ts'
+import {
   poseFromShot,
   poseWithDistance,
   relativeAngleDeg,
@@ -51,6 +58,12 @@ export interface AppState {
   headingDeg: number
   bodyLengthM: number
   riderSetbackM: number
+  sceneMode: SceneMode
+  /** Arena coordinates. The camera stands outside the rail; the horse focus stays inside. */
+  cameraXM: number
+  cameraYM: number
+  horseXM: number
+  horseYM: number
 }
 
 export const DEFAULT_STATE: AppState = {
@@ -78,6 +91,11 @@ export const DEFAULT_STATE: AppState = {
   headingDeg: 90,
   bodyLengthM: DEFAULT_HORSE_SIZE.bodyLengthM,
   riderSetbackM: DEFAULT_HORSE_SIZE.riderSetbackM,
+  sceneMode: 'field',
+  cameraXM: 0,
+  cameraYM: 0,
+  horseXM: 10,
+  horseYM: 20,
 }
 
 const STORAGE_KEY = 'focus-lab.v2'
@@ -104,6 +122,11 @@ export interface ResolvedSetup {
   focusXM: number
   focusYM: number
   headingDeg: number
+  sceneMode: SceneMode
+  cameraXM: number
+  cameraYM: number
+  horseXM: number
+  horseYM: number
   horseSize: HorseSize
   points: readonly Landmark[]
   focusTarget: FocusTarget
@@ -153,10 +176,30 @@ export function resolveSetup(state: AppState): ResolvedSetup {
     bodyLengthM: clamp(state.bodyLengthM, 1.4, 3.2),
     riderSetbackM: clamp(state.riderSetbackM, -0.1, 0.8),
   }
+  const sceneMode: SceneMode =
+    state.sceneMode === 'arena40' || state.sceneMode === 'arena60' ? state.sceneMode : 'field'
+  let cameraXM = state.cameraXM
+  let cameraYM = state.cameraYM
+  let horseXM = state.horseXM
+  let horseYM = state.horseYM
   let pose = {
     focusXM: state.focusXM,
     focusYM: state.focusYM,
     headingDeg: state.headingDeg,
+  }
+  if (sceneMode !== 'field') {
+    const arena = arenaById(sceneMode)
+    const camera = snapCameraToRail(cameraXM, cameraYM, arena)
+    const horse = clampHorseToArena(horseXM, horseYM, arena)
+    cameraXM = camera.x
+    cameraYM = camera.y
+    horseXM = horse.x
+    horseYM = horse.y
+    pose = {
+      focusXM: horseXM - cameraXM,
+      focusYM: horseYM - cameraYM,
+      headingDeg: state.headingDeg,
+    }
   }
   if (!(subjectDistanceFromPose(pose) > 0.05)) pose = poseFromShot(15, 0)
   const rawDistance = subjectDistanceFromPose(pose)
@@ -216,6 +259,11 @@ export function resolveSetup(state: AppState): ResolvedSetup {
     focusXM: pose.focusXM,
     focusYM: pose.focusYM,
     headingDeg: pose.headingDeg,
+    sceneMode,
+    cameraXM,
+    cameraYM,
+    horseXM,
+    horseYM,
     horseSize,
     points,
     focusTarget,
@@ -278,6 +326,11 @@ export function sanitizeState(value: unknown): AppState {
     headingDeg: num(raw.headingDeg, Number.NaN),
     bodyLengthM: num(raw.bodyLengthM, DEFAULT_STATE.bodyLengthM),
     riderSetbackM: num(raw.riderSetbackM, DEFAULT_STATE.riderSetbackM),
+    sceneMode: raw.sceneMode === 'arena40' || raw.sceneMode === 'arena60' ? raw.sceneMode : 'field',
+    cameraXM: num(raw.cameraXM, DEFAULT_STATE.cameraXM),
+    cameraYM: num(raw.cameraYM, DEFAULT_STATE.cameraYM),
+    horseXM: num(raw.horseXM, DEFAULT_STATE.horseXM),
+    horseYM: num(raw.horseYM, DEFAULT_STATE.horseYM),
   }
   if (!Number.isFinite(state.focusXM) || !Number.isFinite(state.focusYM) || !Number.isFinite(state.headingDeg)) {
     const pose = poseFromShot(state.subjectDistanceM, state.angleDeg)
@@ -286,6 +339,28 @@ export function sanitizeState(value: unknown): AppState {
     state.headingDeg = pose.headingDeg
   }
   return state
+}
+
+export function stanceForMode(mode: SceneMode): Pick<AppState, 'sceneMode' | 'cameraXM' | 'cameraYM' | 'horseXM' | 'horseYM' | 'headingDeg' | 'focusXM' | 'focusYM'> {
+  if (mode === 'field') {
+    return {
+      sceneMode: 'field',
+      cameraXM: 0,
+      cameraYM: 0,
+      horseXM: 10,
+      horseYM: 20,
+      headingDeg: DEFAULT_STATE.headingDeg,
+      focusXM: DEFAULT_STATE.focusXM,
+      focusYM: DEFAULT_STATE.focusYM,
+    }
+  }
+  const stance = defaultArenaStance(mode)
+  return {
+    sceneMode: mode,
+    ...stance,
+    focusXM: stance.horseXM - stance.cameraXM,
+    focusYM: stance.horseYM - stance.cameraYM,
+  }
 }
 
 export function loadState(): AppState {
