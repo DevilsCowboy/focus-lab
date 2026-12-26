@@ -18,6 +18,22 @@ import { formatCoc, formatDistance, formatFStop, formatFocalLength, formatOffset
 import { evaluateScene } from '../math/scene.ts'
 import { suggestionsFor, type Suggestion } from '../math/suggestions.ts'
 import { ISO_VALUES, SHUTTER_SPEEDS } from '../math/stops.ts'
+import { dofTable } from '../math/dofTable.ts'
+import {
+  GAITS,
+  formatShutterSeconds,
+  handheldShutterSeconds,
+  maxShutterSeconds,
+  shutterIsFastEnough,
+} from '../math/shutter.ts'
+import {
+  lightingById,
+  nearestIso,
+  sceneEv100,
+  suggestedIso,
+  type LightingId,
+  type ShadowId,
+} from '../math/exposure.ts'
 import { angleCaption, angleName, relationText, verdictCopy } from './copy.ts'
 import { diagramSvg, horseContains, sceneFromSvg } from './diagram.ts'
 
@@ -79,6 +95,11 @@ export function mount(): void {
   const apertureNarrow = must<HTMLElement>('#aperture-narrow')
   const shutter = must<HTMLSelectElement>('#shutter')
   const iso = must<HTMLSelectElement>('#iso')
+  const dofTableBody = must<HTMLTableSectionElement>('#dof-table tbody')
+  const shutterTableBody = must<HTMLTableSectionElement>('#shutter-table tbody')
+  const handheldRule = must<HTMLElement>('#handheld-rule')
+  const isoSuggestion = must<HTMLElement>('#iso-suggestion')
+  const isoDetail = must<HTMLElement>('#iso-detail')
 
   fillSelect(shutter, SHUTTER_SPEEDS.map((item) => ({ value: item.label, label: item.label })))
   fillSelect(iso, ISO_VALUES.map((item) => ({ value: String(item), label: String(item) })))
@@ -171,6 +192,8 @@ export function mount(): void {
       shutter: setup.shutter,
       iso: setup.iso,
       subjectDistanceM: setup.subjectDistanceM,
+      lighting: setup.lighting,
+      shadows: setup.shadows,
     }
     const plan = planFromSetup(setup)
     const report = evaluateScene(plan)
@@ -338,7 +361,94 @@ export function mount(): void {
 
     setValue(shutter, setup.shutter)
     setValue(iso, String(setup.iso))
+    renderDofTable(setup, unit)
+    renderShutterTable(setup)
+    renderLighting(setup)
     saveState(state)
+  }
+
+  const renderDofTable = (setup: ReturnType<typeof resolveSetup>, unit: AppState['distanceUnit']) => {
+    const rows = dofTable({
+      focalLengthMm: setup.focalLengthMm,
+      cocMm: setup.cocMm,
+      subjectDistanceM: setup.subjectDistanceM,
+      angleDeg: setup.angleDeg,
+      focusAlongM: setup.focusAlongM,
+      focusHeightM: setup.focusHeightM,
+      points: setup.points,
+      maxAperture: setup.maxAperture,
+      currentFNumber: setup.fNumber,
+    })
+    dofTableBody.replaceChildren(
+      ...rows.map((row) => {
+        const tr = document.createElement('tr')
+        tr.dataset.fstop = String(row.fNumber)
+        tr.classList.toggle('is-current', row.current)
+        tr.tabIndex = 0
+        tr.setAttribute('role', 'button')
+        tr.setAttribute('aria-pressed', row.current ? 'true' : 'false')
+        const depth = row.totalM === null ? '∞' : formatDistance(row.totalM, unit)
+        tr.append(
+          cell(formatFStop(row.fNumber)),
+          cell(formatDistance(row.nearM, unit)),
+          cell(formatDistance(row.farM ?? Number.POSITIVE_INFINITY, unit)),
+          cell(depth),
+          cell(row.allSharp ? 'Sharp' : 'Soft', row.allSharp ? 'ok' : 'soft'),
+        )
+        return tr
+      }),
+    )
+  }
+
+  const renderShutterTable = (setup: ReturnType<typeof resolveSetup>) => {
+    const current = SHUTTER_SPEEDS.find((item) => item.label === setup.shutter)?.seconds ?? 1 / 1000
+    const handheld = handheldShutterSeconds(setup.focalLengthMm)
+    handheldRule.textContent = `Handheld rule: stay at ${formatShutterSeconds(handheld)} or faster for ${formatFocalLength(setup.focalLengthMm)}. Current shutter ${setup.shutter}.`
+    shutterTableBody.replaceChildren(
+      ...GAITS.map((gait) => {
+        const required = maxShutterSeconds({
+          focalLengthMm: setup.focalLengthMm,
+          subjectDistanceM: setup.subjectDistanceM,
+          angleDeg: setup.angleDeg,
+          cocMm: setup.cocMm,
+          gaitSpeedMps: gait.speedMps,
+        })
+        const ok = shutterIsFastEnough(current, required)
+        const tr = document.createElement('tr')
+        tr.append(
+          cell(gait.label),
+          cell(gait.speedMps === 0 ? '0 m/s' : `${gait.speedMps.toFixed(1)} m/s`),
+          cell(formatShutterSeconds(required)),
+          cell(ok ? 'OK' : 'Too slow', ok ? 'ok' : 'slow'),
+        )
+        return tr
+      }),
+    )
+  }
+
+  const renderLighting = (setup: ReturnType<typeof resolveSetup>) => {
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-lighting]')) {
+      const on = button.dataset.lighting === setup.lighting
+      button.classList.toggle('is-on', on)
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+    }
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-shadow]')) {
+      const on = button.dataset.shadow === setup.shadows
+      button.classList.toggle('is-on', on)
+      button.setAttribute('aria-pressed', on ? 'true' : 'false')
+    }
+    const seconds = SHUTTER_SPEEDS.find((item) => item.label === setup.shutter)?.seconds ?? 1 / 1000
+    const ideal = suggestedIso({
+      lighting: setup.lighting,
+      shadows: setup.shadows,
+      fNumber: setup.fNumber,
+      shutterSeconds: seconds,
+    })
+    const nearest = nearestIso(ideal, ISO_VALUES)
+    const light = lightingById(setup.lighting)
+    const ev = sceneEv100(setup.lighting, setup.shadows)
+    isoSuggestion.textContent = `Start at ISO ${nearest}`
+    isoDetail.textContent = `${light.label}, EV ${ev.toFixed(1)} at ISO 100. Ideal ISO about ${Math.round(ideal)} for ${formatFStop(setup.fNumber)} and ${setup.shutter}. Estimate, check your meter.`
   }
 
   angle.addEventListener('input', () => {
@@ -553,6 +663,32 @@ export function mount(): void {
     state.iso = Number(iso.value)
     publish()
   })
+  dofTableBody.addEventListener('click', (event) => {
+    const row = (event.target as HTMLElement | null)?.closest<HTMLTableRowElement>('tr[data-fstop]')
+    if (!row?.dataset.fstop) return
+    state.fNumber = Number(row.dataset.fstop)
+    publish()
+  })
+  dofTableBody.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    const row = (event.target as HTMLElement | null)?.closest<HTMLTableRowElement>('tr[data-fstop]')
+    if (!row?.dataset.fstop) return
+    event.preventDefault()
+    state.fNumber = Number(row.dataset.fstop)
+    publish()
+  })
+  must<HTMLElement>('#lighting-choices').addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-lighting]')
+    if (!button?.dataset.lighting) return
+    state.lighting = button.dataset.lighting as LightingId
+    publish()
+  })
+  must<HTMLElement>('#shadow-choices').addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-shadow]')
+    if (!button?.dataset.shadow) return
+    state.shadows = button.dataset.shadow as ShadowId
+    publish()
+  })
   const bodyLength = must<HTMLInputElement>('#body-length')
   const riderSetback = must<HTMLInputElement>('#rider-setback')
   bodyLength.addEventListener('input', () => {
@@ -704,6 +840,13 @@ function readNumber(value: string): number | null {
 function setValue(element: HTMLInputElement | HTMLSelectElement, value: string): void {
   if (document.activeElement === element) return
   if (element.value !== value) element.value = value
+}
+
+function cell(text: string, className?: string): HTMLTableCellElement {
+  const td = document.createElement('td')
+  td.textContent = text
+  if (className) td.className = className
+  return td
 }
 
 function labeled(tag: 'span', className: string, text: string): HTMLElement {

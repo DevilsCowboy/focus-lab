@@ -68,6 +68,65 @@
         <div id="suggestions"></div>
       </section>
 
+      <section class="card" id="dof-table-card">
+        <h2>Depth of field by f-stop</h2>
+        <p class="caption">Near limit, far limit, and total depth at this distance, focal length, and circle of confusion. A row is sharp when the nose, the horse's eye, the rider, and the hindquarters all sit inside the zone at the current angle. Tap a row to set that f-stop.</p>
+        <div class="table-wrap">
+          <table id="dof-table">
+            <thead>
+              <tr>
+                <th>f-stop</th>
+                <th>Near</th>
+                <th>Far</th>
+                <th>Depth</th>
+                <th>All four</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="shutter-table-card">
+        <h2>Shutter by gait</h2>
+        <p class="caption" id="handheld-rule"></p>
+        <div class="table-wrap">
+          <table id="shutter-table">
+            <thead>
+              <tr>
+                <th>Gait</th>
+                <th>Speed</th>
+                <th>Min. shutter</th>
+                <th>This shutter</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="caption">The shutter keeps motion blur inside the circle of confusion. Motion across the frame counts more than motion toward the camera. Legs move faster than the body — hoof speed is about twice the horse's speed — so the table sizes the shutter for the legs.</p>
+      </section>
+
+      <section class="card" id="lighting-card">
+        <h2>Lighting</h2>
+        <p class="estimate">Estimate, check your meter.</p>
+        <p class="slider-label">Light</p>
+        <div class="chips" id="lighting-choices" role="group" aria-label="Lighting">
+          <button type="button" data-lighting="fullSun">Full sun</button>
+          <button type="button" data-lighting="partialShade">Partial shade</button>
+          <button type="button" data-lighting="fullShade">Full shade</button>
+          <button type="button" data-lighting="overcast">Overcast</button>
+          <button type="button" data-lighting="indoor">Indoor arena</button>
+        </div>
+        <p class="slider-label">Shadows on the horse</p>
+        <div class="segment shadows" id="shadow-choices" role="group" aria-label="Shadows">
+          <button type="button" data-shadow="none">None</button>
+          <button type="button" data-shadow="partial">Partial</button>
+          <button type="button" data-shadow="full">Full</button>
+        </div>
+        <p class="dof" id="iso-suggestion"></p>
+        <p class="caption" id="iso-detail"></p>
+      </section>
+
       <details class="card size-card">
         <summary>Horse &amp; rider size</summary>
         <label for="body-length">Body length, nose to hindquarters, m</label>
@@ -163,7 +222,7 @@
           <label>Shutter <select id="shutter"></select></label>
           <label>ISO <select id="iso"></select></label>
         </div>
-        <p class="caption">Shutter and ISO are saved on this phone for a later motion check. They do not change the focus result.</p>
+        <p class="caption">Shutter and ISO do not change the focus result. The gait table and the lighting estimate use them.</p>
       </section>
 
       <footer>

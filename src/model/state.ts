@@ -26,6 +26,7 @@ import { circleOfConfusionMm } from '../math/dof.ts'
 import type { DistanceUnit } from '../math/format.ts'
 import { ISO_VALUES, SHUTTER_SPEEDS, clamp, nearestStop, stopsAtLeast } from '../math/stops.ts'
 import type { PlanInput } from '../math/scene.ts'
+import { lightingById, shadowById, type LightingId, type ShadowId } from '../math/exposure.ts'
 
 export type FocusTarget = 'horseEye' | 'rider' | 'custom'
 
@@ -64,6 +65,8 @@ export interface AppState {
   cameraYM: number
   horseXM: number
   horseYM: number
+  lighting: LightingId
+  shadows: ShadowId
 }
 
 export const DEFAULT_STATE: AppState = {
@@ -96,6 +99,8 @@ export const DEFAULT_STATE: AppState = {
   cameraYM: 0,
   horseXM: 10,
   horseYM: 20,
+  lighting: 'fullSun',
+  shadows: 'none',
 }
 
 const STORAGE_KEY = 'focus-lab.v2'
@@ -136,6 +141,8 @@ export interface ResolvedSetup {
   offsetFromEyeM: number
   shutter: string
   iso: number
+  lighting: LightingId
+  shadows: ShadowId
 }
 
 function positive(value: number, fallback: number): number {
@@ -236,6 +243,8 @@ export function resolveSetup(state: AppState): ResolvedSetup {
   const shutter = SHUTTER_SPEEDS.some((item) => item.label === state.shutter) ? state.shutter : '1/1000'
   const iso = ISO_VALUES.includes(state.iso) ? state.iso : 400
   const distanceUnit: DistanceUnit = state.distanceUnit === 'ft' ? 'ft' : 'm'
+  const lighting = lightingById(state.lighting).id
+  const shadows = shadowById(state.shadows).id
 
   return {
     cameraLabel: camera.label,
@@ -273,6 +282,8 @@ export function resolveSetup(state: AppState): ResolvedSetup {
     offsetFromEyeM,
     shutter,
     iso,
+    lighting,
+    shadows,
   }
 }
 
@@ -331,6 +342,8 @@ export function sanitizeState(value: unknown): AppState {
     cameraYM: num(raw.cameraYM, DEFAULT_STATE.cameraYM),
     horseXM: num(raw.horseXM, DEFAULT_STATE.horseXM),
     horseYM: num(raw.horseYM, DEFAULT_STATE.horseYM),
+    lighting: lightingById(typeof raw.lighting === 'string' ? raw.lighting : DEFAULT_STATE.lighting).id,
+    shadows: shadowById(typeof raw.shadows === 'string' ? raw.shadows : DEFAULT_STATE.shadows).id,
   }
   if (!Number.isFinite(state.focusXM) || !Number.isFinite(state.focusYM) || !Number.isFinite(state.headingDeg)) {
     const pose = poseFromShot(state.subjectDistanceM, state.angleDeg)
